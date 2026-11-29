@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - 'apppk/**'
+      - 'exe/**'
       - '.github/workflows/build-app.yml'
   workflow_dispatch:
 
@@ -22,19 +23,19 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        working-directory: apppk
         run: |
           python -m pip install --upgrade pip
-          pip install customtkinter==5.2.2 requests pyinstaller
+          pip install customtkinter==5.2.2 requests psutil pyinstaller
 
       - name: Build EXE
         working-directory: apppk
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name RedSaveControl app.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name RedSaveControl --distpath ../exe --workpath ../build/pyinstaller --specpath ../build app.py
 
-      - name: Upload artifact
+      - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: RedSaveControl-Windows
-          path: apppk/dist/RedSaveControl.exe
+          path: exe/RedSaveControl.exe
+          if-no-files-found: error
           retention-days: 90
