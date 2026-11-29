@@ -2,24 +2,25 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const https = require('https');
 
-const API_BASE = 'https://telegramprobot-production.up.railway.app';
+const RAILWAY_HOST = 'telegramprobot-production.up.railway.app';
+const CF_HOST = 'botsave.pages.dev';
 const APP_TOKEN = '871410danil';
 
 let mainWindow;
 
-function apiRequest(endpoint, body = {}) {
+function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const options = {
-      hostname: 'telegramprobot-production.up.railway.app',
+      hostname,
       port: 443,
       path: endpoint,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-App-Token': APP_TOKEN,
-        'Content-Length': Buffer.byteLength(data)
-      }
+        'Content-Length': Buffer.byteLength(data),
+        ...extraHeaders,
+      },
     };
 
     const req = https.request(options, (res) => {
@@ -36,8 +37,23 @@ function apiRequest(endpoint, body = {}) {
     });
 
     req.on('error', (err) => reject(err));
+    req.setTimeout(30000, () => {
+      req.destroy();
+      reject(new Error('timeout'));
+    });
     req.write(data);
     req.end();
+  });
+}
+
+function railwayRequest(endpoint, body = {}) {
+  return httpsRequest(RAILWAY_HOST, endpoint, body, { 'X-App-Token': APP_TOKEN });
+}
+
+function cfRequest(endpoint, body = {}) {
+  return httpsRequest(CF_HOST, endpoint, body, {
+    'X-App-Token': APP_TOKEN,
+    'X-Admin-Password': process.env.ADMIN_PASSWORD || APP_TOKEN,
   });
 }
 
@@ -53,10 +69,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false
+      sandbox: false,
     },
     title: 'Zipply UI',
-    autoHideMenuBar: true
+    autoHideMenuBar: true,
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
@@ -72,13 +88,13 @@ function createWindow() {
 
 ipcMain.handle('check-connection', async () => {
   try {
-    const res = await apiRequest('/webhook/api/ping');
+    const res = await railwayRequest('/webhook/api/ping');
     if (res.status === 200 && res.data) {
       return {
         connected: res.data.status === 'online' || res.data.api_ping >= 0,
         ping: res.data.api_ping,
         paused: res.data.paused,
-        error: null
+        error: null,
       };
     }
     return { connected: false, error: res.data?.error || `HTTP ${res.status}` };
@@ -89,7 +105,7 @@ ipcMain.handle('check-connection', async () => {
 
 ipcMain.handle('ask-ai', async (event, message) => {
   try {
-    const res = await apiRequest('/webhook/api/command', { command: `ai ${message}` });
+    const res = await railwayRequest('/webhook/api/command', { command: `ai ${message}` });
     if (res.status === 200 && res.data && res.data.result) {
       return { ok: true, text: res.data.result };
     }
@@ -101,20 +117,40 @@ ipcMain.handle('ask-ai', async (event, message) => {
 
 ipcMain.handle('ask-dev-ai', async (event, message) => {
   try {
-    // Uses hosting endpoint that has GROQ_API_KEY2
-    const res = await apiRequest('/webhook/api/devai', { message });
-    if (res.status === 200 && res.data && res.data.result) {
-      return { ok: true, text: res.data.result };
+    // 1) Railway (если маршрут уже есть)
+    let res = await railwayRequest('/webhook/api/devai', { message });
+    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+      return { ok: true, text: res.data.result || res.data.text };
     }
-    return { ok: false, error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+
+    // 2) Fallback → Cloudflare Pages Functions
+    if (res.status === 404 || res.status >= 500) {
+      res = await cfRequest('/api/devai', { message, session_id: 'desktop' });
+      if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+        return { ok: true, text: res.data.result || res.data.text };
+      }
+    }
+
+    return {
+      ok: false,
+      error: res.data?.error || res.data?.result || `HTTP ${res.status}`,
+    };
   } catch (err) {
-    return { ok: false, error: err.message };
+    try {
+      const res = await cfRequest('/api/devai', { message, session_id: 'desktop' });
+      if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+        return { ok: true, text: res.data.result || res.data.text };
+      }
+      return { ok: false, error: res.data?.error || `HTTP ${res.status}` };
+    } catch (e2) {
+      return { ok: false, error: err.message };
+    }
   }
 });
 
 ipcMain.handle('execute-command', async (event, command) => {
   try {
-    const res = await apiRequest('/webhook/api/command', { command });
+    const res = await railwayRequest('/webhook/api/command', { command });
     if (res.status === 200 && res.data && res.data.result) {
       return { ok: true, result: res.data.result };
     }
