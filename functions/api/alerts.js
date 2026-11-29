@@ -1,3 +1,5 @@
+import { createSupabase } from '../_shared/supabase.js';
+
 export async function onRequestPost(context) {
     const { request, env } = context;
     const auth = request.headers.get('X-Admin-Password');
@@ -6,37 +8,27 @@ export async function onRequestPost(context) {
     }
 
     const { type, message, timestamp } = await request.json();
+    const sb = createSupabase(env);
 
-    // Читаем состояние алертов
-    let alertState = {};
-    try {
-        const stored = await env.BOT_EVENTS.get('alert_state');
-        alertState = stored ? JSON.parse(stored) : {};
-    } catch (e) {
-        alertState = {};
-    }
-
-    // Дедупликация: не спамим один и тот же алерт
-    const lastAlert = alertState[type];
-    if (lastAlert && (timestamp - lastAlert) < 600000) { // 10 минут
+    const stateRows = await sb.from('alert_state').select('*', `type=eq.${encodeURIComponent(type)}`);
+    const lastAlert = stateRows?.[0]?.last_ts;
+    if (lastAlert && (timestamp - lastAlert) < 600000) {
         return jsonResponse({ status: 'ok', message: 'Suppressed (dedup)' });
     }
 
-    alertState[type] = timestamp;
-    await env.BOT_EVENTS.put('alert_state', JSON.stringify(alertState));
+    // upsert alert_state
+    await fetch(`${(env.SUPABASE_URL || '').replace(/\/$/, '')}/rest/v1/alert_state`, {
+        method: 'POST',
+        headers: {
+            'apikey': env.SUPABASE_SERVICE_KEY,
+            'Authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates',
+        },
+        body: JSON.stringify({ type, last_ts: timestamp }),
+    });
 
-    // Сохраняем алерт в историю
-    let alerts = [];
-    try {
-        const stored = await env.BOT_EVENTS.get('alerts');
-        alerts = stored ? JSON.parse(stored) : [];
-    } catch (e) {
-        alerts = [];
-    }
-
-    alerts.unshift({ type, message, timestamp, sent: true });
-    if (alerts.length > 50) alerts = alerts.slice(0, 50);
-    await env.BOT_EVENTS.put('alerts', JSON.stringify(alerts));
+    await sb.from('alerts').insert({ type, message, ts: timestamp, sent: true });
 
     return jsonResponse({ status: 'ok', message: 'Alert recorded' });
 }
@@ -48,20 +40,14 @@ export async function onRequestGet(context) {
         return jsonResponse({ status: 'error', message: 'Unauthorized' }, 401);
     }
 
-    let alerts = [];
-    try {
-        const stored = await env.BOT_EVENTS.get('alerts');
-        alerts = stored ? JSON.parse(stored) : [];
-    } catch (e) {
-        alerts = [];
-    }
-
-    return jsonResponse({ status: 'ok', alerts });
+    const sb = createSupabase(env);
+    const alerts = await sb.from('alerts').select('*', 'order=ts.desc&limit=50');
+    return jsonResponse({ status: 'ok', alerts: alerts || [] });
 }
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
 }

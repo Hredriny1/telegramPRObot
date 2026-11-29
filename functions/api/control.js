@@ -1,3 +1,5 @@
+import { createSupabase } from '../_shared/supabase.js';
+
 export async function onRequestPost(context) {
     const { request, env } = context;
     const auth = request.headers.get('X-Admin-Password');
@@ -6,24 +8,35 @@ export async function onRequestPost(context) {
     }
 
     const { action } = await request.json();
-
-    let state = { connected: true, last_action: action, timestamp: Date.now() };
+    const sb = createSupabase(env);
 
     if (action === 'disconnect') {
-        state.connected = false;
-        await env.BOT_EVENTS.put('connection_state', JSON.stringify(state));
+        await sb.from('connection_state').update({
+            connected: false,
+            last_action: 'disconnect',
+            ts: Date.now(),
+            updated_at: new Date().toISOString(),
+        }, 'id=eq.1');
         return jsonResponse({ status: 'ok', message: 'Соединение разорвано' });
     }
 
     if (action === 'connect') {
-        state.connected = true;
-        await env.BOT_EVENTS.put('connection_state', JSON.stringify(state));
+        await sb.from('connection_state').update({
+            connected: true,
+            last_action: 'connect',
+            ts: Date.now(),
+            updated_at: new Date().toISOString(),
+        }, 'id=eq.1');
         return jsonResponse({ status: 'ok', message: 'Соединение установлено' });
     }
 
     if (action === 'restart') {
-        state.connected = true;
-        await env.BOT_EVENTS.put('connection_state', JSON.stringify(state));
+        await sb.from('connection_state').update({
+            connected: true,
+            last_action: 'restart',
+            ts: Date.now(),
+            updated_at: new Date().toISOString(),
+        }, 'id=eq.1');
         return jsonResponse({ status: 'ok', message: 'Перезапуск выполнен' });
     }
 
@@ -42,7 +55,7 @@ export async function onRequestOptions() {
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
 }

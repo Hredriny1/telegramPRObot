@@ -1,3 +1,5 @@
+import { createSupabase } from '../_shared/supabase.js';
+
 export async function onRequestGet(context) {
     const { env, request } = context;
     const auth = request.headers.get('X-Admin-Password');
@@ -5,16 +7,18 @@ export async function onRequestGet(context) {
         return jsonResponse({ status: 'error', message: 'Unauthorized' }, 401);
     }
 
-    const pendingRaw = await env.BOT_EVENTS.get('pending_command');
-    if (!pendingRaw) {
-        return jsonResponse({ status: 'ok', command: null });
+    try {
+        const sb = createSupabase(env);
+        const rows = await sb.from('pending_commands').select('*', 'order=created_at.asc&limit=1');
+        if (!rows || rows.length === 0) {
+            return jsonResponse({ status: 'ok', command: null });
+        }
+        const pending = rows[0];
+        await sb.from('pending_commands').delete(`id=eq.${pending.id}`);
+        return jsonResponse({ status: 'ok', command: pending.command });
+    } catch (err) {
+        return jsonResponse({ status: 'error', error: err.message }, 500);
     }
-
-    const pending = JSON.parse(pendingRaw);
-    // Удаляем команду после прочтения, чтобы не выполнить дважды
-    await env.BOT_EVENTS.delete('pending_command');
-
-    return jsonResponse({ status: 'ok', command: pending.command });
 }
 
 export async function onRequestPost(context) {
@@ -24,19 +28,23 @@ export async function onRequestPost(context) {
         return jsonResponse({ status: 'error', message: 'Unauthorized' }, 401);
     }
 
-    const { result, status } = await request.json();
-    await env.BOT_EVENTS.put('command_result', JSON.stringify({
-        result: result,
-        status: status || 'ok',
-        timestamp: Date.now(),
-    }));
-
-    return jsonResponse({ status: 'ok' });
+    try {
+        const { result, status } = await request.json();
+        const sb = createSupabase(env);
+        await sb.from('command_results').insert({
+            result,
+            status: status || 'ok',
+            ts: Date.now(),
+        });
+        return jsonResponse({ status: 'ok' });
+    } catch (err) {
+        return jsonResponse({ status: 'error', error: err.message }, 500);
+    }
 }
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
 }

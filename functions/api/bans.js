@@ -1,3 +1,5 @@
+import { createSupabase } from '../_shared/supabase.js';
+
 export async function onRequestPost(context) {
     const { request, env } = context;
     const auth = request.headers.get('X-Admin-Password');
@@ -7,33 +9,53 @@ export async function onRequestPost(context) {
 
     const body = await request.json();
     const { action, ban } = body;
+    const sb = createSupabase(env);
 
-    let bans = [];
     try {
-        const stored = await env.BOT_EVENTS.get('bans');
-        bans = stored ? JSON.parse(stored) : [];
-    } catch (e) { bans = []; }
-
-    if (action === 'add') {
-        const exists = bans.find(b => b.id === ban.id || (ban.username && b.username === ban.username));
-        if (exists) {
-            return jsonResponse({ status: 'error', message: 'Уже в бане' }, 400);
+        if (action === 'add') {
+            const exists = await sb.findBan({ id: ban.id, username: ban.username });
+            if (exists) {
+                return jsonResponse({ status: 'error', message: 'Уже в бане' }, 400);
+            }
+            await sb.addBan(ban);
+            const bans = await sb.getBans();
+            return jsonResponse({ status: 'ok', total: bans.length });
         }
-        bans.push(ban);
-    } else if (action === 'remove') {
-        bans = bans.filter(b => b.id !== ban.id && b.username !== ban.username);
-    } else if (action === 'list') {
-        return jsonResponse({ status: 'ok', bans: bans });
-    } else if (action === 'check') {
-        const found = bans.find(b => 
-            (ban.id && b.id === ban.id) || 
-            (ban.username && b.username === ban.username)
-        );
-        return jsonResponse({ status: 'ok', banned: !!found, ban: found || null });
-    }
 
-    await env.BOT_EVENTS.put('bans', JSON.stringify(bans));
-    return jsonResponse({ status: 'ok', total: bans.length });
+        if (action === 'remove') {
+            await sb.removeBan({ id: ban.id, username: ban.username });
+            const bans = await sb.getBans();
+            return jsonResponse({ status: 'ok', total: bans.length });
+        }
+
+        if (action === 'list') {
+            const bans = await sb.getBans();
+            const mapped = bans.map(b => ({
+                id: b.user_id,
+                username: b.username,
+                time: b.time_str,
+                reason: b.reason,
+                banned_at: b.banned_at,
+            }));
+            return jsonResponse({ status: 'ok', bans: mapped });
+        }
+
+        if (action === 'check') {
+            const found = await sb.findBan({ id: ban?.id, username: ban?.username });
+            const mapped = found ? {
+                id: found.user_id,
+                username: found.username,
+                time: found.time_str,
+                reason: found.reason,
+                banned_at: found.banned_at,
+            } : null;
+            return jsonResponse({ status: 'ok', banned: !!found, ban: mapped });
+        }
+
+        return jsonResponse({ status: 'error', message: 'Unknown action' }, 400);
+    } catch (err) {
+        return jsonResponse({ status: 'error', error: err.message }, 500);
+    }
 }
 
 export async function onRequestOptions() {
@@ -48,7 +70,7 @@ export async function onRequestOptions() {
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
 }

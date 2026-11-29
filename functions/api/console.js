@@ -1,3 +1,5 @@
+import { createSupabase } from '../_shared/supabase.js';
+
 const ALLOWED_COMMANDS = [
     '.ping', '.me', '.id', '.business', '.data',
     '.ban', '.unban', '.idlist', '.banlist', '.checkban',
@@ -8,7 +10,6 @@ const ALLOWED_COMMANDS = [
 export async function onRequestPost(context) {
     const { request, env } = context;
 
-    // Проверка Origin
     const origin = request.headers.get('Origin');
     if (origin && !origin.includes('pages.dev') && !origin.includes('botsave')) {
         return jsonResponse({ status: 'error', message: 'Forbidden' }, 403);
@@ -33,21 +34,31 @@ export async function onRequestPost(context) {
         }, 400);
     }
 
+    const sb = createSupabase(env);
+
     if (command === '.unconnect') {
-        await env.BOT_EVENTS.put('connection_state', JSON.stringify({ connected: false, timestamp: Date.now() }));
+        await sb.from('connection_state').update({
+            connected: false,
+            last_action: 'unconnect',
+            ts: Date.now(),
+            updated_at: new Date().toISOString(),
+        }, 'id=eq.1');
         return jsonResponse({ status: 'ok', message: '✅ Соединение разорвано.' });
     }
     if (command === '.connect') {
-        await env.BOT_EVENTS.put('connection_state', JSON.stringify({ connected: true, timestamp: Date.now() }));
+        await sb.from('connection_state').update({
+            connected: true,
+            last_action: 'connect',
+            ts: Date.now(),
+            updated_at: new Date().toISOString(),
+        }, 'id=eq.1');
         return jsonResponse({ status: 'ok', message: '✅ Соединение восстановлено.' });
     }
 
-    const pending = {
-        command: command,
-        timestamp: Date.now(),
-        id: crypto.randomUUID(),
-    };
-    await env.BOT_EVENTS.put('pending_command', JSON.stringify(pending));
+    await sb.from('pending_commands').insert({
+        command,
+        ts: Date.now(),
+    });
 
     return jsonResponse({
         status: 'ok',
@@ -67,7 +78,7 @@ export async function onRequestOptions() {
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
     });
 }

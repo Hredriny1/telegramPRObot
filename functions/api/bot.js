@@ -1,4 +1,5 @@
 import { encrypt } from './crypto.js';
+import { createSupabase } from '../_shared/supabase.js';
 
 export async function onRequestPost(context) {
     const { request, env } = context;
@@ -6,46 +7,36 @@ export async function onRequestPost(context) {
     try {
         const body = await request.json();
         const { action, data } = body;
+        const sb = createSupabase(env);
 
-        // ===== HEARTBEAT =====
         if (action === 'heartbeat') {
-            await env.BOT_EVENTS.put('bot_status', JSON.stringify(data));
+            await sb.from('bot_status').update({
+                ping: data.ping ?? null,
+                healthcheck_ok: data.healthcheck_ok !== false,
+                api_ping: data.api_ping ?? null,
+                site_ping: data.site_ping ?? null,
+                last_heartbeat: data.last_heartbeat || Date.now(),
+                updated_at: new Date().toISOString(),
+            }, 'id=eq.1');
             return jsonResponse({ status: 'ok', message: 'heartbeat saved' });
         }
 
-        // ===== PING =====
         if (action === 'ping') {
             return jsonResponse({ status: 'ok', message: 'API работает', timestamp: Date.now() });
         }
 
-        // ===== ОСТАЛЬНЫЕ СОБЫТИЯ (шифруем) =====
         const encrypted = await encrypt(env.ENCRYPTION_KEY, {
             action: action,
             data: data,
             timestamp: Date.now(),
         });
 
-        let events = [];
-        try {
-            const stored = await env.BOT_EVENTS.get('events');
-            if (stored) events = JSON.parse(stored);
-        } catch (e) {
-            events = [];
-        }
-
-        events.unshift({
-            id: crypto.randomUUID(),
-            encrypted: encrypted,
-            timestamp: Date.now(),
+        await sb.from('events').insert({
+            encrypted,
+            ts: Date.now(),
         });
 
-        if (events.length > 500) {
-            events = events.slice(0, 500);
-        }
-
-        await env.BOT_EVENTS.put('events', JSON.stringify(events));
-
-        return jsonResponse({ status: 'ok', total: events.length });
+        return jsonResponse({ status: 'ok' });
     } catch (err) {
         return jsonResponse({ status: 'error', error: err.message }, 500);
     }
@@ -63,7 +54,7 @@ export async function onRequestOptions() {
 
 function jsonResponse(data, status = 200) {
     return new Response(JSON.stringify(data), {
-        status: status,
+        status,
         headers: {
             'Content-Type': 'application/json',
             'Access-Control-Allow-Origin': '*',
