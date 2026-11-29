@@ -18,8 +18,16 @@
     "directories": {
       "output": "dist"
     },
+    "files": [
+      "**/*",
+      "!dist",
+      "!.github"
+    ],
     "win": {
-      "target": "nsis"
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "linux": {
       "target": "AppImage"
