@@ -1,4 +1,4 @@
-name: Build Desktop App
+name: Build DesktopBot .exe
 
 on:
   push:
@@ -8,25 +8,29 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+  build-windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Setup Node
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - name: Install dependencies
         working-directory: desktopbot
         run: npm install
-      - name: Build
+
+      - name: Build Windows .exe
         working-directory: desktopbot
         run: npm run build
-      - name: Upload artifacts
+
+      - name: Upload .exe artifact
         uses: actions/upload-artifact@v4
         with:
-          name: desktopbot-${{ matrix.os }}
-          path: desktopbot/dist/**
+          name: DesktopBot-Windows-exe
+          path: |
+            desktopbot/dist/*.exe
+            desktopbot/dist/**/*.exe
+          if-no-files-found: warn
