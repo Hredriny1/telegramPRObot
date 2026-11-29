@@ -25,16 +25,14 @@ jobs:
         working-directory: desktop
         run: npm install
 
-      - name: Build Windows EXE
+      - name: Build Windows portable EXE
         working-directory: desktop
         run: npm run build
 
-      - name: Upload EXE artifacts
+      - name: Upload portable EXE
         uses: actions/upload-artifact@v4
         with:
-          name: ZipplyUI-Windows
-          path: |
-            desktop/dist/*.exe
-            desktop/dist/**/*.exe
+          name: ZipplyUI-Portable-EXE
+          path: desktop/dist/*.exe
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 14
