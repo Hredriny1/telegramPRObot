@@ -60,7 +60,9 @@
         <div class="messages" id="messages"></div>
         <div class="composer">
           <input type="text" id="chatInput" placeholder="Сообщение..." autocomplete="off">
-          <button id="sendBtn">Отправить</button>
+          <button id="sendBtn" class="send-btn" title="Отправить">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
         </div>
       </div>
 
@@ -71,9 +73,11 @@
         </header>
         <div class="messages" id="devMessages"></div>
         <div class="composer">
-          <input type="text" id="devInput" placeholder="Например: заблокируй ID 123456789" autocomplete="off">
+          <input type="text" id="devInput" placeholder="Например: покажи пользователей из supabase" autocomplete="off">
           <button id="devPlusBtn" class="plus-btn" title="Ban / Unban">+</button>
-          <button id="devSendBtn">Выполнить</button>
+          <button id="devSendBtn" class="send-btn" title="Отправить">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
         </div>
       </div>
 
@@ -112,7 +116,6 @@
     </main>
   </div>
 
-  <!-- Ban / Unban Wizard -->
   <div id="wizardOverlay" class="wizard-overlay" style="display:none">
     <div class="wizard-card">
       <div class="wizard-header">
