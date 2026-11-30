@@ -18,11 +18,17 @@ const devMessagesEl = document.getElementById('devMessages');
 const devInput = document.getElementById('devInput');
 const devSendBtn = document.getElementById('devSendBtn');
 const newDevChatBtn = document.getElementById('newDevChatBtn');
+const devPlusBtn = document.getElementById('devPlusBtn');
 
 const btnRestart = document.getElementById('btnRestart');
 const btnOff = document.getElementById('btnOff');
 const btnOn = document.getElementById('btnOn');
 const clearLogsBtn = document.getElementById('clearLogsBtn');
+
+const wizardOverlay = document.getElementById('wizardOverlay');
+const wizardTitle = document.getElementById('wizardTitle');
+const wizardBody = document.getElementById('wizardBody');
+const wizardClose = document.getElementById('wizardClose');
 
 const CHAT_TTL = 10 * 60 * 1000;
 const STORAGE_KEY = 'zipply_chats';
@@ -34,6 +40,28 @@ let appConnected = true;
 let currentChatId = null;
 let currentDevChatId = null;
 let logs = [];
+
+const REASONS_BAN = [
+  { id: 'insult', label: 'Offense against project, bot, administration' },
+  { id: 'hack', label: 'Bot hack, DDOS, HACK' },
+  { id: 'removed', label: 'Removed from admin position' },
+  { id: 'blacklist', label: 'Bot blacklist' },
+  { id: 'custom', label: 'Custom reason' }
+];
+
+const TIMES = [
+  { id: '30m', label: '30m' },
+  { id: '1h', label: '1h' },
+  { id: '1d', label: '1d' },
+  { id: '30d', label: '30d' },
+  { id: 'forever', label: 'forever' }
+];
+
+const REASONS_UNBAN = [
+  { id: 'mistake', label: 'Mistake' },
+  { id: 'appeal', label: 'Appeal accepted' },
+  { id: 'custom', label: 'Custom reason' }
+];
 
 function addLog(level, message) {
   const entry = { time: new Date().toLocaleTimeString('ru-RU'), level, message };
@@ -124,7 +152,7 @@ function renderDevMessages() {
   const chat = getCurrentDevChat();
   devMessagesEl.innerHTML = '';
   if (chat.messages.length === 0) {
-    addDevMessage('Я Разработчик AI. Могу выполнять команды бота: бан, разбан, статус и т.д. Например: "Заблокируй ID 123456789 навсегда за спам".', false, true);
+    addDevMessage('Я Разработчик AI. Могу выполнять команды бота: бан, разбан, статус и т.д. Используй + для быстрого бана/разбана.', false, true);
     return;
   }
   chat.messages.forEach(m => addDevMessage(m.text, m.isUser, true));
@@ -257,15 +285,15 @@ async function sendMessage() {
   }
 }
 
-async function sendDevMessage() {
-  const text = devInput.value.trim();
+async function sendDevMessage(forcedText) {
+  const text = forcedText || devInput.value.trim();
   if (!text) return;
   if (!appConnected || !connectionOk) {
     addDevMessage('Бот отключен.', false);
     return;
   }
   addDevMessage(text, true);
-  devInput.value = '';
+  if (!forcedText) devInput.value = '';
   devSendBtn.disabled = true;
   addLog('info', `DEV AI: ${text.slice(0, 80)}`);
   const loading = document.createElement('div');
@@ -278,7 +306,6 @@ async function sendDevMessage() {
     loading.remove();
     if (res.ok) {
       let reply = res.text;
-      // Simple command extraction
       const cmdMatch = reply.match(/COMMAND:\s*(.+)/i);
       if (cmdMatch) {
         const cmd = cmdMatch[1].trim();
@@ -302,14 +329,136 @@ async function sendDevMessage() {
     addDevMessage(`Ошибка: ${e.message}`, false);
   } finally {
     devSendBtn.disabled = false;
-    devInput.focus();
+    if (!forcedText) devInput.focus();
   }
 }
+
+// Wizard
+let wizardState = {};
+
+function openWizard() {
+  wizardState = { step: 'action' };
+  wizardTitle.textContent = 'Ban / Unban';
+  renderWizard();
+  wizardOverlay.style.display = 'flex';
+}
+
+function closeWizard() {
+  wizardOverlay.style.display = 'none';
+  wizardBody.innerHTML = '';
+}
+
+function renderWizard() {
+  const s = wizardState;
+  wizardBody.innerHTML = '';
+
+  if (s.step === 'action') {
+    wizardBody.innerHTML = `
+      <div class="wizard-option" data-action="ban">Ban</div>
+      <div class="wizard-option" data-action="unban">Unban</div>
+    `;
+    wizardBody.querySelectorAll('.wizard-option').forEach(el => {
+      el.onclick = () => {
+        wizardState.action = el.dataset.action;
+        wizardState.step = 'id';
+        renderWizard();
+      };
+    });
+    return;
+  }
+
+  if (s.step === 'id') {
+    wizardTitle.textContent = s.action === 'ban' ? 'Ban — Select ID' : 'Unban — Select ID';
+    wizardBody.innerHTML = `
+      <div style="font-size:13px;color:#aaa;margin-bottom:6px">Telegram ID or username</div>
+      <input id="wizId" class="wizard-input" placeholder="123456789 or @username" value="${s.id || ''}">
+      <button class="wizard-submit" id="wizNext">Next</button>
+    `;
+    document.getElementById('wizNext').onclick = () => {
+      const id = document.getElementById('wizId').value.trim();
+      if (!id) return;
+      wizardState.id = id;
+      wizardState.step = s.action === 'ban' ? 'time' : 'reason';
+      renderWizard();
+    };
+    return;
+  }
+
+  if (s.step === 'time') {
+    wizardTitle.textContent = 'Ban — Time';
+    TIMES.forEach(t => {
+      const el = document.createElement('div');
+      el.className = 'wizard-option';
+      el.textContent = t.label;
+      el.onclick = () => {
+        wizardState.time = t.id;
+        wizardState.step = 'reason';
+        renderWizard();
+      };
+      wizardBody.appendChild(el);
+    });
+    return;
+  }
+
+  if (s.step === 'reason') {
+    const reasons = s.action === 'ban' ? REASONS_BAN : REASONS_UNBAN;
+    wizardTitle.textContent = s.action === 'ban' ? 'Ban — Reason' : 'Unban — Reason';
+    reasons.forEach(r => {
+      const el = document.createElement('div');
+      el.className = 'wizard-option';
+      el.textContent = r.label;
+      el.onclick = () => {
+        wizardState.reasonId = r.id;
+        if (r.id === 'custom') {
+          wizardState.step = 'custom';
+          renderWizard();
+        } else {
+          wizardState.reason = r.label;
+          finishWizard();
+        }
+      };
+      wizardBody.appendChild(el);
+    });
+    return;
+  }
+
+  if (s.step === 'custom') {
+    wizardTitle.textContent = 'Custom reason';
+    wizardBody.innerHTML = `
+      <textarea id="wizCustom" class="wizard-input" rows="3" placeholder="Write your reason..." style="resize:vertical;min-height:70px">${s.custom || ''}</textarea>
+      <button class="wizard-submit" id="wizFinish">Send</button>
+    `;
+    document.getElementById('wizFinish').onclick = () => {
+      const custom = document.getElementById('wizCustom').value.trim();
+      if (!custom) return;
+      wizardState.reason = custom;
+      finishWizard();
+    };
+  }
+}
+
+function finishWizard() {
+  const s = wizardState;
+  let cmd;
+  if (s.action === 'ban') {
+    cmd = `ban ${s.id} ${s.time} ${s.reason}`;
+  } else {
+    cmd = `unban ${s.id} ${s.reason || ''}`.trim();
+  }
+  closeWizard();
+  sendDevMessage(cmd);
+}
+
+devPlusBtn.addEventListener('click', openWizard);
+wizardClose.addEventListener('click', closeWizard);
+wizardOverlay.addEventListener('click', (e) => {
+  if (e.target === wizardOverlay) closeWizard();
+});
 
 sendBtn.addEventListener('click', sendMessage);
 chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
 
-devSendBtn.addEventListener('click', sendDevMessage);
+devSendBtn.addEventListener('click', () => sendDevMessage());
 devInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendDevMessage(); } });
 
 newChatBtn.addEventListener('click', () => {
