@@ -550,3 +550,34 @@ button:disabled {
   width: 20px;
   height: 20px;
 }
+
+.console-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.console-tab {
+  background: #161622;
+  border: 1px solid #2a2a3e;
+  color: #ccc;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.console-tab.active {
+  background: linear-gradient(135deg, #7c5cff, #9333ea);
+  color: #fff;
+  border-color: transparent;
+}
+.console-tab:hover:not(.active) {
+  background: #1e1e32;
+}
+.log-count {
+  color: #a78bfa;
+  font-weight: 700;
+  margin-left: 4px;
+}
