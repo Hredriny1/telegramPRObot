@@ -620,6 +620,23 @@ async def api_devai_handler(request):
             return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
         if not GROQ_API_KEY2:
             return aiohttp_web.json_response({"error": "GROQ_API_KEY2 не настроен в Railway"}, status=500)
+
+        # Fetch real Supabase data if asked
+        context_data = ""
+        msg_lower = message.lower()
+        if any(k in msg_lower for k in ["пользовател", "users", "supabase", "баз", "список", "юзер", "user"]):
+            users = await fetch_supabase_table("users_start", "tg_id,username,first_name,started_at", 30)
+            if users.get("data"):
+                lines = [f"{u.get('tg_id')} @{u.get('username') or '-'} {u.get('first_name') or ''}" for u in users["data"]]
+                context_data = "\n\nАктуальные данные из Supabase (users_start):\n" + "\n".join(lines[:30])
+            elif users.get("error"):
+                context_data = f"\n\nОшибка Supabase: {users['error']}"
+        if any(k in msg_lower for k in ["бан", "ban", "забан"]):
+            bans = await fetch_supabase_table("bans", "tg_id,username,reason,banned_at", 30)
+            if bans.get("data"):
+                lines = [f"{b.get('tg_id')} @{b.get('username') or '-'} — {b.get('reason') or '-'}" for b in bans["data"]]
+                context_data += "\n\nБаны (bans):\n" + "\n".join(lines[:30])
+
         system = (
             "Ты Developer AI в десктопном приложении Zipply для управления Telegram-ботом. "
             "Отвечай только на русском, кратко и полезно.\n"
@@ -640,8 +657,8 @@ async def api_devai_handler(request):
                 headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
                 json={"model": GROQ_MODEL, "messages": [
                     {"role": "system", "content": system},
-                    {"role": "user", "content": message}
-                ], "max_tokens": 600},
+                    {"role": "user", "content": message + context_data}
+                ], "max_tokens": 800},
                 timeout=aiohttp.ClientTimeout(total=30)) as resp:
                 if resp.status == 200:
                     result = await resp.json()
@@ -652,13 +669,12 @@ async def api_devai_handler(request):
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
 
-async def api_users_handler(request):
-    """Return list of users from Supabase for the ban/unban picker."""
+async def fetch_supabase_table(table, select="*", limit=50):
     if not SUPABASE_URL or not SUPABASE_KEY:
-        return aiohttp_web.json_response({"error": "Supabase не настроен", "users": []}, status=200)
+        return {"error": "Supabase не настроен", "data": []}
     try:
         async with aiohttp.ClientSession() as session:
-            url = f"{SUPABASE_URL}/rest/v1/users_start?select=tg_id,username,first_name&order=started_at.desc&limit=100"
+            url = f"{SUPABASE_URL}/rest/v1/{table}?select={select}&limit={limit}"
             headers = {
                 "apikey": SUPABASE_KEY,
                 "Authorization": f"Bearer {SUPABASE_KEY}",
@@ -666,11 +682,19 @@ async def api_users_handler(request):
             }
             async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                 if resp.status == 200:
-                    users = await resp.json()
-                    return aiohttp_web.json_response({"users": users})
-                return aiohttp_web.json_response({"error": f"Supabase {resp.status}", "users": []}, status=200)
+                    data = await resp.json()
+                    return {"data": data}
+                text = await resp.text()
+                return {"error": f"Supabase {resp.status}: {text[:200]}", "data": []}
     except Exception as e:
-        return aiohttp_web.json_response({"error": str(e), "users": []}, status=200)
+        return {"error": str(e), "data": []}
+
+async def api_users_handler(request):
+    """Return list of users from Supabase for the ban/unban picker."""
+    result = await fetch_supabase_table("users_start", "tg_id,username,first_name", 100)
+    if "error" in result and not result.get("data"):
+        return aiohttp_web.json_response({"error": result["error"], "users": []}, status=200)
+    return aiohttp_web.json_response({"users": result.get("data", [])})
 
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
