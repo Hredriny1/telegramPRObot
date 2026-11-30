@@ -17,7 +17,6 @@
   --red: #f43f5e;
 }
 
-/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -303,6 +302,7 @@ body {
   gap: 10px;
   background: rgba(8,8,14,0.75);
   backdrop-filter: blur(14px);
+  align-items: center;
 }
 
 input {
@@ -343,6 +343,23 @@ button:hover:not(:disabled) {
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.plus-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 22px;
+  font-weight: 300;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  box-shadow: 0 4px 14px rgba(34,197,94,0.4);
+  flex-shrink: 0;
+}
+
+.plus-btn:hover {
+  transform: scale(1.08) translateY(-1px);
+  box-shadow: 0 6px 20px rgba(34,197,94,0.55);
 }
 
 .settings-content {
@@ -432,4 +449,78 @@ button:disabled {
   padding: 2px 6px;
   border-radius: 6px;
   margin-left: 6px;
+}
+
+/* Wizard */
+.wizard-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  animation: viewIn 0.25s ease;
+}
+
+.wizard-card {
+  width: 420px;
+  max-width: 90vw;
+  background: linear-gradient(145deg, #12121c, #0c0c14);
+  border: 1px solid #2a2a3e;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  overflow: hidden;
+}
+
+.wizard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #222236;
+  font-weight: 600;
+}
+
+.wizard-body {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.wizard-option {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #161622;
+  border: 1px solid #2a2a3e;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 14px;
+}
+
+.wizard-option:hover {
+  background: #1e1e32;
+  border-color: var(--accent);
+  transform: translateX(3px);
+}
+
+.wizard-option.selected {
+  background: linear-gradient(135deg, #1e1e32, #2a1a4a);
+  border-color: var(--accent);
+}
+
+.wizard-input {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.wizard-submit {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 600;
 }
