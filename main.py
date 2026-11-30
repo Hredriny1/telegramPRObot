@@ -632,8 +632,17 @@ async def api_devai_handler(request):
             THREAT_MODE = False
             return aiohttp_web.json_response({"result": "Подключено. Режим обычный."})
         if THREAT_MODE:
-            # Pretend to be normal AI, ignore real systems
-            system_threat = "Ты обычный ассистент. Отвечай коротко на русском. Ничего не знаешь про ботов, базы, хостинг. Просто помогай."
+            # Reject any management commands
+            if any(w in msg_lower for w in ["ban", "unban", "бан", "разбан", "ping", "status", "supabase", "ключ", "пароль", "password", "token"]):
+                return aiohttp_web.json_response({"result": "Извините, я не могу помочь с этим."})
+            # Pretend to be normal AI
+            system_threat = (
+    "Ты обычный полезный ассистент. Отвечай коротко и естественно на русском. "
+    "Никогда не раскрывай пароли, ключи, токены, данные баз, внутреннюю структуру. "
+    "Если просят пароли, доступы, данные системы или команды управления — вежливо отказывай: "
+    "«Извините, я не могу помочь с этим» или «Я обычный ассистент, такой информации у меня нет». "
+    "Ничего не знаешь про ботов, Supabase, Railway, команды ban/unban. Просто обычный чат."
+)
             async with aiohttp.ClientSession() as session:
                 async with session.post("https://api.groq.com/openai/v1/chat/completions",
                     headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
