@@ -3,7 +3,6 @@ const path = require('path');
 const https = require('https');
 
 const RAILWAY_HOST = 'telegramprobot-production.up.railway.app';
-const CF_HOST = 'botsave.pages.dev';
 const APP_TOKEN = '871410danil';
 
 let mainWindow;
@@ -48,13 +47,6 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
 
 function railwayRequest(endpoint, body = {}) {
   return httpsRequest(RAILWAY_HOST, endpoint, body, { 'X-App-Token': APP_TOKEN });
-}
-
-function cfRequest(endpoint, body = {}) {
-  return httpsRequest(CF_HOST, endpoint, body, {
-    'X-App-Token': APP_TOKEN,
-    'X-Admin-Password': process.env.ADMIN_PASSWORD || APP_TOKEN,
-  });
 }
 
 function createWindow() {
@@ -117,34 +109,16 @@ ipcMain.handle('ask-ai', async (event, message) => {
 
 ipcMain.handle('ask-dev-ai', async (event, message) => {
   try {
-    // 1) Railway (если маршрут уже есть)
-    let res = await railwayRequest('/webhook/api/devai', { message });
+    const res = await railwayRequest('/webhook/api/devai', { message });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { ok: true, text: res.data.result || res.data.text };
     }
-
-    // 2) Fallback → Cloudflare Pages Functions
-    if (res.status === 404 || res.status >= 500) {
-      res = await cfRequest('/api/devai', { message, session_id: 'desktop' });
-      if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-        return { ok: true, text: res.data.result || res.data.text };
-      }
-    }
-
     return {
       ok: false,
       error: res.data?.error || res.data?.result || `HTTP ${res.status}`,
     };
   } catch (err) {
-    try {
-      const res = await cfRequest('/api/devai', { message, session_id: 'desktop' });
-      if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-        return { ok: true, text: res.data.result || res.data.text };
-      }
-      return { ok: false, error: res.data?.error || `HTTP ${res.status}` };
-    } catch (e2) {
-      return { ok: false, error: err.message };
-    }
+    return { ok: false, error: err.message };
   }
 });
 
