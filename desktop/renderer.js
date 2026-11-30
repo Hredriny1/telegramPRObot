@@ -63,11 +63,17 @@ const REASONS_UNBAN = [
   { id: 'custom', label: 'Custom reason' }
 ];
 
-function addLog(level, message) {
-  const entry = { time: new Date().toLocaleTimeString('ru-RU'), level, message };
-  logs.unshift(entry);
-  if (logs.length > 100) logs.pop();
-  localStorage.setItem(LOGS_KEY, JSON.stringify(logs.slice(0, 50)));
+function addLog(level, message, category = "bot") {
+  const key = level + "|" + message + "|" + category;
+  const existing = logs.find(l => l.key === key);
+  if (existing) {
+    existing.count = (existing.count || 1) + 1;
+    existing.time = new Date().toLocaleTimeString('ru-RU');
+  } else {
+    logs.unshift({ time: new Date().toLocaleTimeString('ru-RU'), level, message, category, key, count: 1 });
+  }
+  if (logs.length > 200) logs.pop();
+  localStorage.setItem(LOGS_KEY, JSON.stringify(logs.slice(0, 100)));
   renderLogs();
 }
 
@@ -76,14 +82,17 @@ function loadLogs() {
   renderLogs();
 }
 
+let currentLogFilter = "all";
 function renderLogs() {
-  if (!logs.length) {
-    logsContent.innerHTML = '<div class="log-empty">Логов пока нет</div>';
+  const filtered = currentLogFilter === "all" ? logs : logs.filter(l => l.category === currentLogFilter);
+  if (!filtered.length) {
+    logsContent.innerHTML = '<div class="log-empty">Логов нет</div>';
     return;
   }
-  logsContent.innerHTML = logs.map(l =>
-    `<div class="log-line log-${l.level}"><span class="log-time">${l.time}</span> <span class="log-level">${l.level.toUpperCase()}</span> ${escapeHtml(l.message)}</div>`
-  ).join('');
+  logsContent.innerHTML = filtered.map(l => {
+    const cnt = l.count > 1 ? ` <span class="log-count">(${l.count})</span>` : "";
+    return `<div class="log-line log-${l.level}"><span class="log-time">${l.time}</span> <span class="log-level">${l.level.toUpperCase()}</span> ${escapeHtml(l.message)}${cnt}</div>`;
+  }).join('');
 }
 
 function loadChats(key) {
@@ -555,3 +564,12 @@ loadLogs();
 renderMessages();
 updateConnection();
 setInterval(updateConnection, 20000);
+
+document.querySelectorAll(".console-tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".console-tab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    currentLogFilter = tab.dataset.filter;
+    renderLogs();
+  });
+});
