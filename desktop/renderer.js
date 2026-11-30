@@ -40,6 +40,7 @@ let appConnected = true;
 let currentChatId = null;
 let currentDevChatId = null;
 let logs = [];
+let threatMode = false;
 
 const REASONS_BAN = [
   { id: 'insult', label: 'Offense against project, bot, administration' },
@@ -297,6 +298,29 @@ async function sendMessage() {
 async function sendDevMessage(forcedText) {
   const text = forcedText || devInput.value.trim();
   if (!text) return;
+  const low = text.toLowerCase().trim();
+  if (low === "угроза" || low === "threat") {
+    threatMode = true;
+    setUIConnection(false, -1, "Null error");
+    logs = [{ time: new Date().toLocaleTimeString('ru-RU'), level: "error", message: "Null error", category: "all", key: "null", count: 1 }];
+    renderLogs();
+    addDevMessage("Я понял.", false, true);
+    if (!forcedText) devInput.value = "";
+    return;
+  }
+  if (low === "нет угроз" || low === "no threat") {
+    threatMode = false;
+    updateConnection();
+    addDevMessage("Подключено.", false, true);
+    if (!forcedText) devInput.value = "";
+    return;
+  }
+  if (threatMode) {
+    addDevMessage(text, true);
+    if (!forcedText) devInput.value = "";
+    addDevMessage("Извините, я не могу помочь с этим.", false);
+    return;
+  }
   if (!appConnected || !connectionOk) {
     addDevMessage('Бот отключен.', false);
     return;
