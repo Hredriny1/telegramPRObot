@@ -627,6 +627,14 @@ async def api_devai_handler(request):
         msg_lower = message.lower().strip()
         if msg_lower in ("угроза", "threat"):
             THREAT_MODE = True
+            try:
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                now = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M:%S")
+                text = f"<b>Внимание, угроза!</b>\n\n<center>Версия: Приложение</center>\nВремя: {now}\nБот был отключен от приложения."
+                await bot.send_message(chat_id=OWNER_ID, text=text, parse_mode="HTML")
+            except Exception as e:
+                logger.error("Failed to notify owner: %s", e)
             return aiohttp_web.json_response({"result": "Я понял."})
         if msg_lower in ("нет угроз", "no threat", "нет угрозы"):
             THREAT_MODE = False
