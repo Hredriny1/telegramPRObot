@@ -3,49 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Zipply UI</title>
+  <title>Bots Setting</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
     <aside class="sidebar" id="sidebar">
       <button class="collapse-btn" id="collapseBtn" title="Скрыть панель">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
 
       <div class="status-indicator" id="statusIndicator">
         <div class="status-icon" id="statusIcon">
           <svg viewBox="0 0 24 24" class="icon-check" id="iconCheck" style="display:none">
-            <circle cx="12" cy="12" r="10" fill="#16a34a"/>
+            <circle cx="12" cy="12" r="10" fill="#22c55e"/>
             <path d="M8 12.5l2.5 2.5 5-5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
           <svg viewBox="0 0 24 24" class="icon-cross" id="iconCross">
-            <circle cx="12" cy="12" r="10" fill="#dc2626"/>
+            <circle cx="12" cy="12" r="10" fill="#f43f5e"/>
             <path d="M9 9l6 6M15 9l-6 6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
           </svg>
         </div>
         <div class="status-text">
           <div class="status-title" id="statusTitle">Проверка...</div>
-          <div class="status-sub" id="statusSub">Подключение к боту</div>
+          <div class="status-sub" id="statusSub">Подключение</div>
         </div>
       </div>
 
       <nav class="nav">
-        <div class="nav-item active" data-view="chats" id="navChats">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <div class="nav-item active" data-view="chats">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Chats</span>
         </div>
-        <div class="nav-item" data-view="devai" id="navDevAI">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-          <span>Разработчик AI</span>
+        <div class="nav-item" data-view="devai">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          <span>Dev AI</span>
           <span class="dev-badge">DEV</span>
         </div>
-        <div class="nav-item" data-view="logs" id="navLogs">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span>Logs</span>
+        <div class="nav-item" data-view="logs">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Console</span>
         </div>
-        <div class="nav-item" data-view="settings" id="navSettings">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <div class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Settings</span>
         </div>
       </nav>
@@ -54,62 +54,65 @@
     <main class="main">
       <div id="viewChats" class="view active">
         <header class="topbar">
-          <span>Новый чат</span>
+          <span>Chats</span>
           <button id="newChatBtn" class="ghost-btn">+ Новый</button>
         </header>
         <div class="messages" id="messages"></div>
         <div class="composer">
           <input type="text" id="chatInput" placeholder="Сообщение..." autocomplete="off">
           <button id="sendBtn" class="send-btn" title="Отправить">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
       </div>
 
       <div id="viewDevAI" class="view">
         <header class="topbar">
-          <span>Разработчик AI <span class="dev-badge">DEV</span></span>
+          <span>Dev AI <span class="dev-badge">DEV</span></span>
           <button id="newDevChatBtn" class="ghost-btn">+ Новый</button>
         </header>
         <div class="messages" id="devMessages"></div>
         <div class="composer">
-          <input type="text" id="devInput" placeholder="Например: покажи пользователей из supabase" autocomplete="off">
+          <input type="text" id="devInput" placeholder="Угроза / нет угроз / покажи пользователей" autocomplete="off">
           <button id="devPlusBtn" class="plus-btn" title="Ban / Unban">+</button>
           <button id="devSendBtn" class="send-btn" title="Отправить">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
       </div>
 
       <div id="viewLogs" class="view">
         <header class="topbar">
-          <span>Logs</span>
+          <span>Console</span>
           <button id="clearLogsBtn" class="ghost-btn">Очистить</button>
         </header>
-        <div class="logs-content" id="logsContent">
-          <div class="log-empty">Логов пока нет</div>
+        <div class="console-tabs" id="consoleTabs">
+          <button class="console-tab active" data-filter="all">All</button>
+          <button class="console-tab" data-filter="ai">AI</button>
+          <button class="console-tab" data-filter="dev">Dev AI</button>
+          <button class="console-tab" data-filter="bot">Bot API</button>
+          <button class="console-tab" data-filter="host">Host</button>
+          <button class="console-tab" data-filter="supabase">Supabase</button>
         </div>
+        <div class="logs-content" id="logsContent"></div>
       </div>
 
       <div id="viewSettings" class="view">
-        <header class="topbar">
-          <span>Settings</span>
-        </header>
+        <header class="topbar"><span>Settings</span></header>
         <div class="settings-content">
           <div class="setting-card">
-            <h3>Подключение к боту</h3>
+            <h3>Подключение</h3>
             <p id="settingsStatus">Проверка...</p>
             <p class="muted" id="settingsError"></p>
-            <div class="control-buttons" id="controlButtons">
+            <div class="control-buttons">
               <button id="btnRestart" class="btn-restart">Перезапуск</button>
               <button id="btnOff" class="btn-off">Выключить</button>
               <button id="btnOn" class="btn-on" style="display:none">Включить</button>
             </div>
           </div>
           <div class="setting-card">
-            <h3>Хостинг</h3>
+            <h3>Bots Setting</h3>
             <p class="mono">telegramprobot-production.up.railway.app</p>
-            <p class="muted">Port 8080 · API /webhook/api/</p>
           </div>
         </div>
       </div>
