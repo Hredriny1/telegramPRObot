@@ -134,6 +134,18 @@ ipcMain.handle('execute-command', async (event, command) => {
   }
 });
 
+ipcMain.handle('get-users', async () => {
+  try {
+    const res = await railwayRequest('/webhook/api/users', {});
+    if (res.status === 200 && res.data && res.data.users) {
+      return { ok: true, users: res.data.users };
+    }
+    return { ok: false, users: [], error: res.data?.error || `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, users: [], error: err.message };
+  }
+});
+
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {
