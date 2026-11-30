@@ -72,6 +72,7 @@
         <div class="messages" id="devMessages"></div>
         <div class="composer">
           <input type="text" id="devInput" placeholder="Например: заблокируй ID 123456789" autocomplete="off">
+          <button id="devPlusBtn" class="plus-btn" title="Ban / Unban">+</button>
           <button id="devSendBtn">Выполнить</button>
         </div>
       </div>
@@ -110,6 +111,18 @@
       </div>
     </main>
   </div>
+
+  <!-- Ban / Unban Wizard -->
+  <div id="wizardOverlay" class="wizard-overlay" style="display:none">
+    <div class="wizard-card">
+      <div class="wizard-header">
+        <span id="wizardTitle">Ban / Unban</span>
+        <button id="wizardClose" class="ghost-btn">×</button>
+      </div>
+      <div id="wizardBody" class="wizard-body"></div>
+    </div>
+  </div>
+
   <script src="renderer.js"></script>
 </body>
 </html>
