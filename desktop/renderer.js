@@ -34,6 +34,7 @@ const CHAT_TTL = 10 * 60 * 1000;
 const STORAGE_KEY = 'zipply_chats';
 const DEV_STORAGE_KEY = 'zipply_dev_chats';
 const LOGS_KEY = 'zipply_logs';
+const ACTIONS_KEY = 'zipply_actions';
 
 let connectionOk = false;
 let appConnected = true;
@@ -41,6 +42,8 @@ let currentChatId = null;
 let currentDevChatId = null;
 let logs = [];
 let threatMode = false;
+let pinSet = localStorage.getItem('app_pin') || '';
+let unlocked = !pinSet;
 
 const REASONS_BAN = [
   { id: 'insult', label: 'Offense against project, bot, administration' },
@@ -63,6 +66,14 @@ const REASONS_UNBAN = [
   { id: 'appeal', label: 'Appeal accepted' },
   { id: 'custom', label: 'Custom reason' }
 ];
+
+
+function logAction(action, details) {
+  const actions = JSON.parse(localStorage.getItem(ACTIONS_KEY) || '[]');
+  actions.unshift({ time: new Date().toLocaleString('ru-RU'), action, details });
+  if (actions.length > 50) actions.pop();
+  localStorage.setItem(ACTIONS_KEY, JSON.stringify(actions));
+}
 
 function addLog(level, message, category = "bot") {
   const key = level + "|" + message + "|" + category;
@@ -507,6 +518,7 @@ function finishWizard() {
     cmd = `unban ${s.id} ${s.reason || ''}`.trim();
   }
   closeWizard();
+  logAction(s.action, cmd);
   sendDevMessage(cmd);
 }
 
@@ -597,3 +609,24 @@ document.querySelectorAll(".console-tab").forEach(tab => {
     renderLogs();
   });
 });
+
+// PIN lock
+function checkPin() {
+  if (!pinSet) return;
+  document.getElementById('pinOverlay').style.display = 'flex';
+  document.getElementById('pinInput').focus();
+}
+document.getElementById('pinSubmit')?.addEventListener('click', () => {
+  const val = document.getElementById('pinInput').value;
+  if (val === pinSet) {
+    unlocked = true;
+    document.getElementById('pinOverlay').style.display = 'none';
+    document.getElementById('pinError').textContent = '';
+  } else {
+    document.getElementById('pinError').textContent = 'Неверный PIN';
+  }
+});
+document.getElementById('pinInput')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('pinSubmit').click();
+});
+checkPin();
