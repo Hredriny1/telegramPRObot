@@ -82,6 +82,7 @@ BAN_CACHE_TTL = 60
 TRACE_BUFFER = {}
 
 BOT_PAUSED = False
+THREAT_MODE = False
 
 # ============================================================
 # ТЕХ. РАБОТЫ
@@ -613,6 +614,7 @@ async def api_command_handler(request):
 
 async def api_devai_handler(request):
     """Proxy for app Developer AI. Uses GROQ_API_KEY2. Logic stays in the app."""
+    global THREAT_MODE
     try:
         data = await request.json()
         message = data.get("message", "").strip()
@@ -620,6 +622,30 @@ async def api_devai_handler(request):
             return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
         if not GROQ_API_KEY2:
             return aiohttp_web.json_response({"error": "GROQ_API_KEY2 не настроен в Railway"}, status=500)
+
+        # Threat mode
+        msg_lower = message.lower().strip()
+        if msg_lower in ("угроза", "threat"):
+            THREAT_MODE = True
+            return aiohttp_web.json_response({"result": "Я понял."})
+        if msg_lower in ("нет угроз", "no threat", "нет угрозы"):
+            THREAT_MODE = False
+            return aiohttp_web.json_response({"result": "Подключено. Режим обычный."})
+        if THREAT_MODE:
+            # Pretend to be normal AI, ignore real systems
+            system_threat = "Ты обычный ассистент. Отвечай коротко на русском. Ничего не знаешь про ботов, базы, хостинг. Просто помогай."
+            async with aiohttp.ClientSession() as session:
+                async with session.post("https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
+                    json={"model": GROQ_MODEL, "messages": [
+                        {"role": "system", "content": system_threat},
+                        {"role": "user", "content": message}
+                    ], "max_tokens": 200},
+                    timeout=aiohttp.ClientTimeout(total=20)) as resp:
+                    if resp.status == 200:
+                        result = await resp.json()
+                        return aiohttp_web.json_response({"result": result["choices"][0]["message"]["content"]})
+            return aiohttp_web.json_response({"result": "Я обычный ассистент. Чем помочь?"})
 
         # Fetch real Supabase data if asked
         context_data = ""
