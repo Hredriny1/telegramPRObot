@@ -42,6 +42,7 @@ let currentDevChatId = null;
 let logs = [];
 let threatMode = false;
 let failCount = 0;
+let lastConnState = null;
 let pinSet = localStorage.getItem('app_pin') || '1234';
 if (!localStorage.getItem('app_pin')) localStorage.setItem('app_pin', '1234');
 let unlocked = !pinSet;
@@ -246,14 +247,20 @@ async function updateConnection() {
     return;
   }
   try {
-    addLog('info', 'Проверка подключения...');
     const res = await window.api.checkConnection();
     setUIConnection(res.connected, res.ping, res.error);
-    if (res.connected) addLog('ok', `Подключено (пинг ${res.ping} мс)`);
-    else addLog('error', `Не подключено: ${res.error || 'неизвестно'}`);
+    const state = res.connected ? 'ok' : 'error';
+    if (state !== lastConnState) {
+      lastConnState = state;
+      if (res.connected) addLog('ok', 'Подключено (пинг ' + res.ping + ' мс)');
+      else addLog('error', 'Не подключено: ' + (res.error || 'неизвестно'));
+    }
   } catch (e) {
     setUIConnection(false, -1, e.message);
-    addLog('error', `Ошибка проверки: ${e.message}`);
+    if (lastConnState !== 'error') {
+      lastConnState = 'error';
+      addLog('error', 'Ошибка проверки: ' + e.message);
+    }
   }
 }
 
@@ -386,15 +393,17 @@ async function sendDevMessage(forcedText) {
       if (cmdMatch) {
         const cmd = cmdMatch[1].trim();
         reply = reply.replace(/COMMAND:\s*.+/i, '').trim();
-        addDevMessage(reply + '\n\n⚠️ Команда: ' + cmd + '\nНажми OK чтобы выполнить.', false);
         if (confirm('Выполнить команду?\n' + cmd)) {
           addLog('info', 'Выполняю: ' + cmd, 'dev');
           const execRes = await window.api.executeCommand(cmd);
-        reply = reply.replace(/COMMAND:\s*.+/i, '').trim();
-        if (execRes.ok) {
-          reply += `\n\n✅ Выполнено: ${execRes.result}`;
+          if (execRes.ok) {
+            reply += '\n\n✅ Выполнено: ' + execRes.result;
+          } else {
+            reply += '\n\n❌ Ошибка команды: ' + execRes.error;
+          }
         } else {
-          reply += `\n\n❌ Ошибка команды: ${execRes.error}`;
+          reply += '\n\n⏸ Команда отменена: ' + cmd;
+          addLog('warn', 'Команда отменена: ' + cmd, 'dev');
         }
       }
       addDevMessage(reply, false);
