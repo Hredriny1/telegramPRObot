@@ -669,6 +669,25 @@ async def handle_business_message(message, bot):
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
+
+    # Start command from anyone
+    if text.lower().strip() in ("start", "/start"):
+        try:
+            await bot.send_message(chat_id=chat_id, text="Работает", business_connection_id=bc_id)
+        except Exception:
+            pass
+        # Record to Supabase
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
+        await insert_supabase("users_start", {
+            "tg_id": sender_id,
+            "username": message.from_user.username or "",
+            "first_name": message.from_user.first_name or "",
+            "started_at": now
+        })
+        return
+
     if sender_id != OWNER_ID or not bc_id:
         add_trace_step(request_id, "✅ Пропущено")
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
@@ -1118,6 +1137,25 @@ async def fetch_supabase_table(table, select="*", limit=50):
     except Exception as e:
         return {"error": str(e), "data": []}
 
+
+async def insert_supabase(table, data):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return False
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{SUPABASE_URL}/rest/v1/{table}"
+            headers = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            }
+            async with session.post(url, headers=headers, json=data, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                return resp.status in (200, 201)
+    except Exception as e:
+        logger.error("Supabase insert error: %s", e)
+        return False
+
 async def api_users_handler(request):
     result = await fetch_supabase_table("users_start", "tg_id,username,first_name", 100)
     return aiohttp_web.json_response({"users": result.get("data", []), "error": result.get("error")})
@@ -1164,21 +1202,7 @@ async def api_devai_handler(request):
             if users.get("data"):
                 lines = [f"{u.get('tg_id')} @{u.get('username') or '-'}" for u in users["data"]]
                 context = "\n\nДанные users_start:\n" + "\n".join(lines[:30])
-        system = """Ты Developer AI для Telegram-бота. Твоя задача — выполнять команды управления ботом.
-
-Доступные команды:
-- ban <ID> <время> <причина> — забанить пользователя
-- unban <ID> — разбанить
-- banlist — показать список банов
-- idlist — список пользователей
-- ping — проверить статус бота
-- checkban <ID> — проверить бан
-
-Когда пользователь просит выполнить действие (бан, разбан, список), отвечай COMMAND: <команда>
-Например: COMMAND: banlist
-Или: COMMAND: ban 123456789 1d Спам
-
-Отвечай на русском, кратко. Не притворяйся обычным ассистентом."""
+        system = "Ты Developer AI. Отвечай на русском. Можешь выполнять команды бота."
         async with aiohttp.ClientSession() as session:
             async with session.post("https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
