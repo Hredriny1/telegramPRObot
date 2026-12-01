@@ -183,8 +183,8 @@ function setUIConnection(connected, ping, error) {
   } else {
     iconCheck.style.display = 'none';
     iconCross.style.display = 'block';
-    statusTitle.textContent = appConnected ? 'Бот не подключен' : 'Отключено';
-    statusSub.textContent = appConnected ? 'Ошибка подключения' : 'Приложение отключено от бота';
+    statusTitle.textContent = appConnected ? 'Нет связи' : 'Выкл';
+    statusSub.textContent = '';
     settingsStatus.textContent = appConnected ? 'Не подключено' : 'Отключено';
     settingsError.textContent = error || '';
   }
@@ -600,3 +600,25 @@ document.querySelectorAll(".console-tab").forEach(tab => {
     renderLogs();
   });
 });
+
+// Console commands
+const consoleInput = document.getElementById('consoleInput');
+if (consoleInput) {
+  consoleInput.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    const cmd = consoleInput.value.trim();
+    if (!cmd) return;
+    consoleInput.value = '';
+    addLog('info', '> ' + cmd, 'bot');
+    try {
+      const res = await window.api.executeCommand(cmd);
+      if (res.ok) {
+        addLog('ok', res.result, 'bot');
+      } else {
+        addLog('error', res.error || 'error', 'bot');
+      }
+    } catch (err) {
+      addLog('error', err.message, 'bot');
+    }
+  });
+}
