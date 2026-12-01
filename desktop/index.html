@@ -58,6 +58,14 @@
           <span>Chats</span>
           <button id="newChatBtn" class="ghost-btn">+ Новый</button>
         </header>
+        <div class="status-card" id="statusCard">
+          <div class="status-card-icon" id="statusCardIcon">●</div>
+          <div class="status-card-info">
+            <div class="status-card-title" id="statusCardTitle">Проверка...</div>
+            <div class="status-card-sub" id="statusCardSub"></div>
+          </div>
+          <div class="status-card-fails" id="statusCardFails"></div>
+        </div>
         <div class="messages" id="messages"></div>
         <div class="composer">
           <input type="text" id="chatInput" placeholder="Сообщение..." autocomplete="off">
@@ -146,6 +154,7 @@
     </div>
   </div>
 
+  <div id="toastContainer" class="toast-container"></div>
   <script src="renderer.js"></script>
 </body>
 </html>
