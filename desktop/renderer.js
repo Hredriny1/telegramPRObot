@@ -695,6 +695,12 @@ function checkPin() {
       } else {
         if (err) err.textContent = 'Неверный PIN';
         input.value = '';
+        const card = document.querySelector('.pin-card');
+        if (card) {
+          card.classList.remove('shake');
+          void card.offsetWidth;
+          card.classList.add('shake');
+        }
       }
     };
   }
