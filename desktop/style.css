@@ -440,3 +440,47 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .toast-success { border-left: 3px solid var(--green); }
 .toast-error { border-left: 3px solid var(--red); }
 .toast-warn { border-left: 3px solid var(--yellow); }
+
+/* Utilities */
+.muted { color: var(--muted); font-size: 12px; }
+.mono { font-family: 'Consolas', 'JetBrains Mono', monospace; color: var(--muted); font-size: 13px; }
+
+/* PIN screen */
+.pin-overlay {
+  background: radial-gradient(circle at 50% 30%, rgba(99,102,241,0.22), rgba(5,6,10,0.96));
+  backdrop-filter: blur(14px);
+}
+.pin-card {
+  width: 320px;
+  padding: 36px 30px 28px;
+  border-radius: 20px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(0,0,0,0.5);
+  text-align: center;
+}
+.pin-card h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+.pin-card #pinHint { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+.pin-card input {
+  font-size: 28px;
+  letter-spacing: 14px;
+  padding: 14px 0 14px 14px;
+  text-align: center;
+  border-radius: 14px;
+}
+.pin-card #pinSubmit {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.pin-card #pinError { min-height: 18px; color: var(--red); font-size: 12px; margin-top: 10px; }
+.pin-card.shake { animation: pinShake 0.35s ease; }
+@keyframes pinShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
