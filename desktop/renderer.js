@@ -415,7 +415,7 @@ function renderWizard() {
     wizardTitle.textContent = s.action === 'ban' ? 'Ban — Select ID' : 'Unban — Select ID';
     wizardBody.innerHTML = `
       <div style="font-size:13px;color:#aaa;margin-bottom:6px">Telegram ID or username</div>
-      <input id="wizId" class="wizard-input" placeholder="123456789 or @username" value="${s.id || ''}">
+      <input id="wizId" class="wizard-input" placeholder="123456789 or @username" value="${escapeHtml(s.id || '')}">
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="wizard-submit" id="wizNext" style="flex:1">Next</button>
         <button class="ghost-btn" id="wizShowUsers" style="flex:1">List from Supabase</button>
@@ -438,8 +438,8 @@ function renderWizard() {
         addLog('info', 'Ответ: ok=' + res.ok + ' users=' + (res.users ? res.users.length : 0) + ' err=' + (res.error || 'none'), 'supabase');
         if (res.ok && res.users && res.users.length) {
           listEl.innerHTML = res.users.map(u => `
-            <div class="wizard-option user-item" data-id="${u.tg_id}" data-user="${u.username || ''}">
-              <strong>${u.tg_id}</strong> ${u.username ? '@' + u.username : ''} ${u.first_name || ''}
+            <div class="wizard-option user-item" data-id="${escapeHtml(String(u.tg_id))}" data-user="${escapeHtml(u.username || '')}">
+              <strong>${escapeHtml(String(u.tg_id))}</strong> ${u.username ? '@' + escapeHtml(u.username) : ''} ${escapeHtml(u.first_name || '')}
             </div>
           `).join('');
           listEl.querySelectorAll('.user-item').forEach(el => {
@@ -500,7 +500,7 @@ function renderWizard() {
   if (s.step === 'custom') {
     wizardTitle.textContent = 'Custom reason';
     wizardBody.innerHTML = `
-      <textarea id="wizCustom" class="wizard-input" rows="3" placeholder="Write your reason..." style="resize:vertical;min-height:70px">${s.custom || ''}</textarea>
+      <textarea id="wizCustom" class="wizard-input" rows="3" placeholder="Write your reason..." style="resize:vertical;min-height:70px">${escapeHtml(s.custom || '')}</textarea>
       <button class="wizard-submit" id="wizFinish">Send</button>
     `;
     document.getElementById('wizFinish').onclick = () => {
