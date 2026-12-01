@@ -530,8 +530,11 @@ async def handle_business_message(message, bot):
         cmd, arg, to_dm = parse_command(text)
         bc_id = message.business_connection_id
         reply_chat_id = OWNER_ID if to_dm else chat_id
-        if cmd == ".ai":
-            await cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        # Handle all commands, not only .ai
+        full_cmd = text.lstrip(".")
+        result = await execute_site_command(full_cmd, bot)
+        if result:
+            await send_reply(bot, reply_chat_id, result, bc_id, to_dm)
 
 async def send_reply(bot, chat_id, text, bc_id, to_dm, parse_mode="HTML"):
     try:
@@ -627,14 +630,6 @@ async def api_devai_handler(request):
         msg_lower = message.lower().strip()
         if msg_lower in ("угроза", "threat"):
             THREAT_MODE = True
-            try:
-                from datetime import datetime
-                from zoneinfo import ZoneInfo
-                now = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M:%S")
-                text = f"<b>Внимание, угроза!</b>\n\n<center>Версия: Приложение</center>\nВремя: {now}\nБот был отключен от приложения."
-                await bot.send_message(chat_id=OWNER_ID, text=text, parse_mode="HTML")
-            except Exception as e:
-                logger.error("Failed to notify owner: %s", e)
             return aiohttp_web.json_response({"result": "Я понял."})
         if msg_lower in ("нет угроз", "no threat", "нет угрозы"):
             THREAT_MODE = False
