@@ -674,18 +674,26 @@ async def handle_business_message(message, bot):
     if text.lower().strip() in ("start", "/start"):
         try:
             await bot.send_message(chat_id=chat_id, text="Работает", business_connection_id=bc_id)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error("Start reply error: %s", e)
         # Record to Supabase
         from datetime import datetime
         from zoneinfo import ZoneInfo
         now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
-        await insert_supabase("users_start", {
+        ok = await insert_supabase("users_start", {
             "tg_id": sender_id,
             "username": message.from_user.username or "",
             "first_name": message.from_user.first_name or "",
             "started_at": now
         })
+        if not ok:
+            try:
+                await bot.send_message(
+                    chat_id=OWNER_ID,
+                    text=f"❌ Ошибка записи в users_start\nID: {sender_id}\nПроверь SUPABASE_URL, SUPABASE_KEY и права на таблицу"
+                )
+            except Exception:
+                pass
         return
 
     if sender_id != OWNER_ID or not bc_id:
