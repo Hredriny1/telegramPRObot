@@ -41,6 +41,7 @@ let currentChatId = null;
 let currentDevChatId = null;
 let logs = [];
 let threatMode = false;
+let failCount = 0;
 let pinSet = localStorage.getItem('app_pin') || '1234';
 if (!localStorage.getItem('app_pin')) localStorage.setItem('app_pin', '1234');
 let unlocked = !pinSet;
@@ -172,7 +173,41 @@ function renderDevMessages() {
   devMessagesEl.scrollTop = devMessagesEl.scrollHeight;
 }
 
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+  const toast = document.createElement('div');
+  toast.className = 'toast toast-' + type;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+function updateStatusCard(connected, ping) {
+  const icon = document.getElementById('statusCardIcon');
+  const title = document.getElementById('statusCardTitle');
+  const sub = document.getElementById('statusCardSub');
+  const fails = document.getElementById('statusCardFails');
+  if (!icon) return;
+  if (connected) {
+    icon.className = 'status-card-icon online';
+    icon.textContent = '✓';
+    title.textContent = 'Бот онлайн';
+    sub.textContent = ping >= 0 ? ping + ' мс' : '';
+    fails.textContent = '';
+    failCount = 0;
+  } else {
+    icon.className = 'status-card-icon offline';
+    icon.textContent = '✕';
+    title.textContent = 'Нет связи';
+    sub.textContent = '';
+    failCount++;
+    fails.textContent = failCount > 1 ? failCount + ' ошибок' : '';
+  }
+}
+
 function setUIConnection(connected, ping, error) {
+  updateStatusCard(connected, ping);
   connectionOk = connected && appConnected;
   if (connectionOk) {
     iconCheck.style.display = 'block';
