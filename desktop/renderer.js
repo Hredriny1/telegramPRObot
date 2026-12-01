@@ -183,8 +183,8 @@ function setUIConnection(connected, ping, error) {
   } else {
     iconCheck.style.display = 'none';
     iconCross.style.display = 'block';
-    statusTitle.textContent = appConnected ? 'Нет связи' : 'Выкл';
-    statusSub.textContent = '';
+    statusTitle.textContent = appConnected ? 'Бот не подключен' : 'Отключено';
+    statusSub.textContent = appConnected ? 'Ошибка подключения' : 'Приложение отключено от бота';
     settingsStatus.textContent = appConnected ? 'Не подключено' : 'Отключено';
     settingsError.textContent = error || '';
   }
@@ -424,8 +424,10 @@ function renderWizard() {
     document.getElementById('wizShowUsers').onclick = async () => {
       const listEl = document.getElementById('usersList');
       listEl.innerHTML = '<div style="color:#aaa;font-size:13px">Loading...</div>';
+      addLog('info', 'Запрос списка пользователей...', 'supabase');
       try {
         const res = await window.api.getUsers();
+        addLog('info', 'Ответ: ok=' + res.ok + ' users=' + (res.users ? res.users.length : 0) + ' err=' + (res.error || 'none'), 'supabase');
         if (res.ok && res.users && res.users.length) {
           listEl.innerHTML = res.users.map(u => `
             <div class="wizard-option user-item" data-id="${u.tg_id}" data-user="${u.username || ''}">
@@ -439,7 +441,8 @@ function renderWizard() {
             };
           });
         } else {
-          listEl.innerHTML = '<div style="color:#fca5a5;font-size:13px">No users or error: ' + (res.error || 'empty') + '</div>';
+          listEl.innerHTML = '<div style="color:#fca5a5;font-size:13px">Пусто или ошибка: ' + (res.error || 'empty') + '</div>';
+          addLog('error', 'Список пуст: ' + (res.error || 'empty'), 'supabase');
         }
       } catch (e) {
         listEl.innerHTML = '<div style="color:#fca5a5;font-size:13px">Error: ' + e.message + '</div>';
@@ -600,25 +603,3 @@ document.querySelectorAll(".console-tab").forEach(tab => {
     renderLogs();
   });
 });
-
-// Console commands
-const consoleInput = document.getElementById('consoleInput');
-if (consoleInput) {
-  consoleInput.addEventListener('keydown', async (e) => {
-    if (e.key !== 'Enter') return;
-    const cmd = consoleInput.value.trim();
-    if (!cmd) return;
-    consoleInput.value = '';
-    addLog('info', '> ' + cmd, 'bot');
-    try {
-      const res = await window.api.executeCommand(cmd);
-      if (res.ok) {
-        addLog('ok', res.result, 'bot');
-      } else {
-        addLog('error', res.error || 'error', 'bot');
-      }
-    } catch (err) {
-      addLog('error', err.message, 'bot');
-    }
-  });
-}
