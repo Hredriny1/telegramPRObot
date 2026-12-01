@@ -37,7 +37,11 @@ SITE_API_URL = os.getenv("SITE_API_URL", "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_API_KEY2 = os.getenv("GROQ_API_KEY2", "").strip()
 GROQ_MODEL = "openai/gpt-oss-120b"
+
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 
 APP_TOKEN = "871410danil"
 
@@ -78,6 +82,7 @@ BAN_CACHE_TTL = 60
 TRACE_BUFFER = {}
 
 BOT_PAUSED = False
+THREAT_MODE = False
 
 # ============================================================
 # ТЕХ. РАБОТЫ
@@ -1098,6 +1103,80 @@ async def api_maintenance_handler(request):
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
 
+
+async def fetch_supabase_table(table, select="*", limit=50):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return {"error": "Supabase не настроен", "data": []}
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{SUPABASE_URL}/rest/v1/{table}?select={select}&limit={limit}"
+            headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status == 200:
+                    return {"data": await resp.json()}
+                return {"error": f"Supabase {resp.status}", "data": []}
+    except Exception as e:
+        return {"error": str(e), "data": []}
+
+async def api_users_handler(request):
+    result = await fetch_supabase_table("users_start", "tg_id,username,first_name", 100)
+    return aiohttp_web.json_response({"users": result.get("data", []), "error": result.get("error")})
+
+async def api_devai_handler(request):
+    global THREAT_MODE
+    try:
+        data = await request.json()
+        message = data.get("message", "").strip()
+        if not message:
+            return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
+        if not GROQ_API_KEY2:
+            return aiohttp_web.json_response({"error": "GROQ_API_KEY2 не настроен"}, status=500)
+        msg_lower = message.lower().strip()
+        if msg_lower in ("угроза", "threat"):
+            THREAT_MODE = True
+            try:
+                now = datetime.now(ZoneInfo("Europe/Moscow")).strftime("%Y-%m-%d %H:%M:%S")
+                text = f"<b>Внимание, угроза!</b>\n\nВерсия: Приложение\nВремя: {now}\nБот был отключен от приложения."
+                await bot.send_message(chat_id=OWNER_ID, text=text, parse_mode="HTML")
+            except Exception:
+                pass
+            return aiohttp_web.json_response({"result": "Я понял."})
+        if msg_lower in ("нет угроз", "no threat"):
+            THREAT_MODE = False
+            return aiohttp_web.json_response({"result": "Подключено."})
+        if THREAT_MODE:
+            if any(w in msg_lower for w in ["ban", "unban", "бан", "пароль", "ключ", "supabase"]):
+                return aiohttp_web.json_response({"result": "Извините, я не могу помочь с этим."})
+            system = "Ты обычный ассистент. Отвечай коротко на русском. Ничего не знаешь про ботов и базы."
+            async with aiohttp.ClientSession() as session:
+                async with session.post("https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
+                    json={"model": GROQ_MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": message}], "max_tokens": 200},
+                    timeout=aiohttp.ClientTimeout(total=20)) as resp:
+                    if resp.status == 200:
+                        result = await resp.json()
+                        return aiohttp_web.json_response({"result": result["choices"][0]["message"]["content"]})
+            return aiohttp_web.json_response({"result": "Чем помочь?"})
+        # Normal mode - include supabase data if asked
+        context = ""
+        if any(k in msg_lower for k in ["пользовател", "users", "supabase", "список"]):
+            users = await fetch_supabase_table("users_start", "tg_id,username,first_name", 30)
+            if users.get("data"):
+                lines = [f"{u.get('tg_id')} @{u.get('username') or '-'}" for u in users["data"]]
+                context = "\n\nДанные users_start:\n" + "\n".join(lines[:30])
+        system = "Ты Developer AI. Отвечай на русском. Можешь выполнять команды бота."
+        async with aiohttp.ClientSession() as session:
+            async with session.post("https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
+                json={"model": GROQ_MODEL, "messages": [{"role": "system", "content": system}, {"role": "user", "content": message + context}], "max_tokens": 600},
+                timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                if resp.status == 200:
+                    result = await resp.json()
+                    return aiohttp_web.json_response({"result": result["choices"][0]["message"]["content"]})
+                return aiohttp_web.json_response({"error": f"Groq {resp.status}"}, status=500)
+    except Exception as e:
+        return aiohttp_web.json_response({"error": str(e)}, status=500)
+
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
 
@@ -1110,6 +1189,8 @@ async def start_http_api():
     app.router.add_post("/webhook/api/pause", api_pause_handler)
     app.router.add_post("/webhook/api/resume", api_resume_handler)
     app.router.add_post("/webhook/api/maintenance", api_maintenance_handler)
+    app.router.add_post("/webhook/api/devai", api_devai_handler)
+    app.router.add_post("/webhook/api/users", api_users_handler)
     app.router.add_get("/webhook", api_root_handler)
     app.router.add_post("/webhook", api_root_handler)
 
