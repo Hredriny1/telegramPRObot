@@ -706,3 +706,27 @@ button:disabled {
   background: rgba(30,30,50,0.85) !important;
   transform: translateX(4px);
 }
+
+.console-tabs {
+  background: rgba(10,10,16,0.8) !important;
+  padding: 8px 12px !important;
+  gap: 4px !important;
+}
+.console-tab {
+  padding: 8px 14px !important;
+  font-size: 12px !important;
+  border-radius: 8px !important;
+  min-width: 60px;
+  text-align: center;
+}
+.console-tab.active {
+  background: linear-gradient(135deg, #7c5cff, #6d28d9) !important;
+  box-shadow: 0 2px 12px rgba(124,92,255,0.4);
+}
+.console-hint {
+  padding: 8px 16px;
+  font-size: 12px;
+  color: #666;
+  border-bottom: 1px solid #222;
+  background: #0d0d10;
+}
