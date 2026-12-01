@@ -260,9 +260,12 @@ function addDevMessage(text, isUser, skipSave = false) {
 
 function escapeHtml(str) {
   if (!str) return '';
-  return String(str).replace(/[&<>"']/g, (m) => ({
-    '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;'
-  }[m]));
+  return String(str)
+    .replace(/&/g, '&')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"')
+    .replace(/'/g, '&#39;');
 }
 
 async function sendMessage() {
@@ -608,3 +611,52 @@ document.querySelectorAll(".console-tab").forEach(tab => {
     renderLogs();
   });
 });
+
+// Console command input
+const consoleInputEl = document.getElementById('consoleInput');
+if (consoleInputEl) {
+  consoleInputEl.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    const cmd = consoleInputEl.value.trim();
+    if (!cmd) return;
+    consoleInputEl.value = '';
+    addLog('info', '> ' + cmd, 'bot');
+    try {
+      const res = await window.api.executeCommand(cmd);
+      if (res && res.ok) {
+        addLog('ok', String(res.result || 'ok'), 'bot');
+      } else {
+        addLog('error', String(res?.error || 'error'), 'bot');
+      }
+    } catch (err) {
+      addLog('error', err.message || 'error', 'bot');
+    }
+  });
+}
+
+// PIN lock
+function checkPin() {
+  const pin = localStorage.getItem('app_pin') || '1234';
+  const overlay = document.getElementById('pinOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  const input = document.getElementById('pinInput');
+  const submit = document.getElementById('pinSubmit');
+  const err = document.getElementById('pinError');
+  if (submit) {
+    submit.onclick = () => {
+      if (input.value === pin) {
+        overlay.style.display = 'none';
+        if (err) err.textContent = '';
+      } else {
+        if (err) err.textContent = 'Неверный PIN';
+        input.value = '';
+      }
+    };
+  }
+  if (input) {
+    input.onkeydown = (e) => { if (e.key === 'Enter') submit?.click(); };
+    input.focus();
+  }
+}
+setTimeout(checkPin, 100);
