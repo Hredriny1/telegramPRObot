@@ -42,6 +42,7 @@ let currentDevChatId = null;
 let logs = [];
 let threatMode = false;
 let pinSet = localStorage.getItem('app_pin') || '1234';
+if (!localStorage.getItem('app_pin')) localStorage.setItem('app_pin', '1234');
 let unlocked = !pinSet;
 
 const REASONS_BAN = [
@@ -258,7 +259,8 @@ function addDevMessage(text, isUser, skipSave = false) {
 }
 
 function escapeHtml(str) {
-  return str.replace(/[&<>"']/g, (m) => ({
+  if (!str) return '';
+  return String(str).replace(/[&<>"']/g, (m) => ({
     '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;'
   }[m]));
 }
@@ -273,7 +275,7 @@ async function sendMessage() {
   addMessage(text, true);
   chatInput.value = '';
   sendBtn.disabled = true;
-  addLog('info', `Запрос к AI: ${text.slice(0, 60)}...`);
+  addLog('info', `Запрос к AI: ${text.slice(0, 60)}...`, 'ai');
   const loading = document.createElement('div');
   loading.className = 'msg ai';
   loading.innerHTML = '<div class="avatar">AI</div><div class="bubble">Думаю...</div>';
@@ -284,7 +286,7 @@ async function sendMessage() {
     loading.remove();
     if (res.ok) {
       addMessage(res.text, false);
-      addLog('ok', 'Ответ AI получен');
+      addLog('ok', 'Ответ AI получен', 'ai');
     } else {
       addMessage(`Ошибка: ${res.error}`, false);
       addLog('error', `Ошибка AI: ${res.error}`);
@@ -331,7 +333,7 @@ async function sendDevMessage(forcedText) {
   addDevMessage(text, true);
   if (!forcedText) devInput.value = '';
   devSendBtn.disabled = true;
-  addLog('info', `DEV AI: ${text.slice(0, 80)}`);
+  addLog('info', `DEV AI: ${text.slice(0, 80)}`, 'dev');
   const loading = document.createElement('div');
   loading.className = 'msg ai';
   loading.innerHTML = '<div class="avatar">DEV</div><div class="bubble">Анализирую...</div>';
@@ -345,8 +347,11 @@ async function sendDevMessage(forcedText) {
       const cmdMatch = reply.match(/COMMAND:\s*(.+)/i);
       if (cmdMatch) {
         const cmd = cmdMatch[1].trim();
-        addLog('info', `Выполняю команду: ${cmd}`);
-        const execRes = await window.api.executeCommand(cmd);
+        reply = reply.replace(/COMMAND:\s*.+/i, '').trim();
+        addDevMessage(reply + '\n\n⚠️ Команда: ' + cmd + '\nНажми OK чтобы выполнить.', false);
+        if (confirm('Выполнить команду?\n' + cmd)) {
+          addLog('info', 'Выполняю: ' + cmd, 'dev');
+          const execRes = await window.api.executeCommand(cmd);
         reply = reply.replace(/COMMAND:\s*.+/i, '').trim();
         if (execRes.ok) {
           reply += `\n\n✅ Выполнено: ${execRes.result}`;
@@ -355,7 +360,7 @@ async function sendDevMessage(forcedText) {
         }
       }
       addDevMessage(reply, false);
-      addLog('ok', 'DEV AI ответил');
+      addLog('ok', 'DEV AI ответил', 'dev');
     } else {
       addDevMessage(`Ошибка: ${res.error}`, false);
       addLog('error', `Ошибка DEV AI: ${res.error}`);
