@@ -37,11 +37,7 @@ SITE_API_URL = os.getenv("SITE_API_URL", "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_API_KEY2 = os.getenv("GROQ_API_KEY2", "").strip()
 GROQ_MODEL = "openai/gpt-oss-120b"
-
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()  # service_role key
 
 APP_TOKEN = "871410danil"
 
@@ -82,7 +78,6 @@ BAN_CACHE_TTL = 60
 TRACE_BUFFER = {}
 
 BOT_PAUSED = False
-THREAT_MODE = False
 
 # ============================================================
 # ТЕХ. РАБОТЫ
@@ -168,6 +163,7 @@ def add_trace_step(request_id, step):
 # ============================================================
 
 def parse_duration(s):
+    """Парсит '1h30m' / '30s' / '5m' / '2h' → секунды."""
     if not s:
         return 0
     s = s.strip().lower()
@@ -188,16 +184,22 @@ def parse_duration(s):
             total += v
     return total
 
+
 def format_duration(seconds):
+    """Секунды → '1h 30m' / '5m' / '30s'."""
     if seconds <= 0:
         return "0s"
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)
     parts = []
-    if h: parts.append(f"{h}h")
-    if m: parts.append(f"{m}m")
-    if s and not h: parts.append(f"{s}s")
+    if h:
+        parts.append(f"{h}h")
+    if m:
+        parts.append(f"{m}m")
+    if s and not h:
+        parts.append(f"{s}s")
     return " ".join(parts) if parts else "0s"
+
 
 def is_maintenance():
     global MAINTENANCE, MAINTENANCE_UNTIL
@@ -206,8 +208,10 @@ def is_maintenance():
     if MAINTENANCE_UNTIL and time.time() > MAINTENANCE_UNTIL:
         MAINTENANCE = False
         MAINTENANCE_UNTIL = 0
+        logger.info("✅ Тех. работы завершены (по таймеру)")
         return False
     return True
+
 
 def set_maintenance(enabled, duration_seconds=0, message=None):
     global MAINTENANCE, MAINTENANCE_UNTIL, MAINTENANCE_MESSAGE
@@ -218,6 +222,12 @@ def set_maintenance(enabled, duration_seconds=0, message=None):
         MAINTENANCE_UNTIL = int(time.time()) + duration_seconds
     else:
         MAINTENANCE_UNTIL = 0
+    if enabled:
+        until_str = datetime.fromtimestamp(MAINTENANCE_UNTIL).strftime("%H:%M:%S") if MAINTENANCE_UNTIL else "бессрочно"
+        logger.info("🔧 Тех. работы ВКЛючены (до %s)", until_str)
+    else:
+        logger.info("✅ Тех. работы ВЫКЛючены")
+
 
 def maintenance_remaining():
     if not MAINTENANCE or not MAINTENANCE_UNTIL:
@@ -248,7 +258,8 @@ async def api_check_ban(user_id=None, username=None):
                         BAN_CACHE[user_id] = {**ban, "cached_at": time.time()}
                     return ban
                 return None
-    except Exception:
+    except Exception as e:
+        logger.error("❌ check_ban: %s", e)
         return None
 
 async def api_add_ban(user_id, username, time_str, reason):
@@ -264,7 +275,8 @@ async def api_add_ban(user_id, username, time_str, reason):
                     BAN_CACHE.pop(user_id, None)
                     return True
                 return False
-    except Exception:
+    except Exception as e:
+        logger.error("❌ add_ban: %s", e)
         return False
 
 async def api_remove_ban(user_id, username):
@@ -280,7 +292,8 @@ async def api_remove_ban(user_id, username):
                     BAN_CACHE.pop(user_id, None)
                     return True
                 return False
-    except Exception:
+    except Exception as e:
+        logger.error("❌ remove_ban: %s", e)
         return False
 
 async def api_list_bans():
@@ -296,7 +309,8 @@ async def api_list_bans():
                     data = await resp.json()
                     return data.get("bans", [])
                 return []
-    except Exception:
+    except Exception as e:
+        logger.error("❌ list_bans: %s", e)
         return []
 
 async def api_send_heartbeat(ping=None, healthcheck_ok=True, api_ping=None, site_ping=None):
@@ -309,8 +323,8 @@ async def api_send_heartbeat(ping=None, healthcheck_ok=True, api_ping=None, site
                 json={"action": "heartbeat", "data": {"ping": ping, "healthcheck_ok": healthcheck_ok, "api_ping": api_ping, "site_ping": site_ping, "last_heartbeat": int(time.time() * 1000)}},
                 timeout=aiohttp.ClientTimeout(total=5)) as resp:
                 pass
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("⚠️ heartbeat error: %s", e)
 
 async def api_get_pending_command():
     if not SITE_API_URL:
@@ -358,6 +372,8 @@ async def api_send_trace(request_id, trace_data):
 # ============================================================
 
 async def heartbeat_task(bot):
+    last_alert_time = 0
+    consecutive_failures = 0
     while True:
         try:
             start = time.time()
@@ -376,9 +392,13 @@ async def heartbeat_task(bot):
                 except Exception:
                     site_ping = -1
             healthcheck_ok = api_ping < 3000 and (site_ping is None or site_ping < 3000)
+            if healthcheck_ok:
+                consecutive_failures = 0
+            else:
+                consecutive_failures += 1
             await api_send_heartbeat(ping=api_ping, healthcheck_ok=healthcheck_ok, api_ping=api_ping, site_ping=site_ping)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("⚠️ heartbeat: %s", e)
         await asyncio.sleep(30)
 
 # ============================================================
@@ -390,10 +410,11 @@ async def command_poll_task(bot):
         try:
             cmd = await api_get_pending_command()
             if cmd:
+                logger.info("📥 Команда из консоли: %s", cmd)
                 result = await execute_site_command(cmd, bot)
                 await api_set_command_result(result, status="ok")
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error("❌ command_poll: %s", e)
         await asyncio.sleep(30)
 
 async def execute_site_command(cmd, bot):
@@ -415,12 +436,27 @@ async def execute_site_command(cmd, bot):
                 api_ping = int((time.time() - start) * 1000)
             except Exception:
                 api_ping = -1
-            return f"API: {api_ping}ms\nStatus: {'online' if api_ping >= 0 else 'offline'}"
+            tcp_ping = -1
+            try:
+                start = time.time()
+                reader, writer = await asyncio.open_connection("api.telegram.org", 443)
+                tcp_ping = int((time.time() - start) * 1000)
+                writer.close()
+                await writer.wait_closed()
+            except Exception:
+                tcp_ping = -1
+            try:
+                bot_info = await bot.get_me()
+                bot_username = f"@{bot_info.username}"
+            except Exception:
+                bot_username = "неизвестно"
+            status = "online" if api_ping >= 0 else "offline"
+            return f"API: {api_ping}ms\nTCP: {tcp_ping}ms\nStatus: {status}\nUser: {bot_username}"
 
         elif command == "ban":
             p = arg.split(maxsplit=2)
             if len(p) < 1 or not p[0]:
-                return "❌ ban (ID) (time) (reason)"
+                return "❌ ban (ID/username) (time) (reason)"
             target = p[0]
             ts = p[1] if len(p) > 1 else "forever"
             reason = p[2] if len(p) > 2 else "не указана"
@@ -429,7 +465,7 @@ async def execute_site_command(cmd, bot):
                 tid = int(target)
             except ValueError:
                 for uid, info in USER_DATABASE.items():
-                    if info.get("username") == target.lstrip("@"):
+                    if info["username"] == target.lstrip("@"):
                         tid = uid
                         break
             if not tid:
@@ -440,13 +476,13 @@ async def execute_site_command(cmd, bot):
         elif command == "unban":
             target = arg.strip().lstrip("@")
             if not target:
-                return "❌ unban (ID)"
+                return "❌ unban (ID/username)"
             tid = 0
             try:
                 tid = int(target)
             except ValueError:
                 for uid, info in USER_DATABASE.items():
-                    if info.get("username") == target:
+                    if info["username"] == target:
                         tid = uid
                         break
             ok = await api_remove_ban(tid, target)
@@ -456,18 +492,45 @@ async def execute_site_command(cmd, bot):
             bans = await api_list_bans()
             if not bans:
                 return "📋 Бан-лист пуст"
-            lines = [f"{i+1}. {b.get('username','?')} ({b.get('id')})" for i, b in enumerate(bans)]
-            return "\n".join(lines)
+            lines = [f"{i+1}. ID: {b.get('id')}, @{b.get('username', 'нет')} ({b.get('time', 'forever')})"
+                     for i, b in enumerate(bans[:20])]
+            return "📋 Бан-лист:\n" + "\n".join(lines)
+
+        elif command == "idlist":
+            if not USER_DATABASE:
+                return "📋 Список пуст"
+            lines = [f"{i+1}. ID: {uid}, @{info['username'] or 'нет'}"
+                     for i, (uid, info) in enumerate(list(USER_DATABASE.items())[:20])]
+            return "🔢 Пользователи:\n" + "\n".join(lines)
+
+        elif command == "checkban":
+            if not arg:
+                return "❌ checkban (ID/username)"
+            t = arg.strip().lstrip("@")
+            tid = None
+            try:
+                tid = int(t)
+            except ValueError:
+                for uid, info in USER_DATABASE.items():
+                    if info["username"] == t:
+                        tid = uid
+                        break
+            ban = await api_check_ban(user_id=tid, username=t)
+            if ban:
+                return f"🔰 В бане\nID: {ban.get('id')}\nTime: {ban.get('time')}\nReason: {ban.get('reason')}"
+            return f"🔰 Не в бане (ID: {tid or t})"
 
         elif command == "ai":
-            if not arg or not GROQ_API_KEY:
+            if not arg:
                 return "❌ ai (вопрос)"
+            if not GROQ_API_KEY:
+                return "❌ Groq не настроен"
             try:
                 async with aiohttp.ClientSession() as session:
                     async with session.post("https://api.groq.com/openai/v1/chat/completions",
                         headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
                         json={"model": GROQ_MODEL, "messages": [
-                            {"role": "system", "content": "Ты ассистент на Groq. Отвечай только на русском. Кратко. Никогда не говори что ты ChatGPT или GPT."},
+                            {"role": "system", "content": "Отвечай на русском кратко."},
                             {"role": "user", "content": arg}], "max_tokens": 500},
                         timeout=aiohttp.ClientTimeout(total=30)) as resp:
                         if resp.status == 200:
@@ -477,8 +540,69 @@ async def execute_site_command(cmd, bot):
             except Exception as e:
                 return f"❌ Ошибка: {e}"
 
+        elif command == "data":
+            now = datetime.now(ZoneInfo("Europe/Moscow"))
+            return f"📅 {now.strftime('%d.%m.%Y %H:%M')} MSK"
+
+        elif command in ("tex", "maintenance"):
+            parts_arg = arg.split(maxsplit=2)
+            if not parts_arg or not parts_arg[0]:
+                if is_maintenance():
+                    rem = maintenance_remaining()
+                    rem_str = format_duration(rem) if rem else "бессрочно"
+                    return f"🔧 Тех. работы ВКЛ (осталось: {rem_str})"
+                return "✅ Тех. работы ВЫКЛ"
+
+            action = parts_arg[0].lower()
+
+            if action == "on":
+                duration = 0
+                msg = None
+                if len(parts_arg) > 1:
+                    duration = parse_duration(parts_arg[1])
+                if len(parts_arg) > 2:
+                    msg = parts_arg[2]
+                set_maintenance(True, duration, msg)
+                dur_str = format_duration(duration) if duration else "бессрочно"
+                try:
+                    await bot.send_message(
+                        OWNER_ID,
+                        f"🔧 <b>Тех. работы включены</b>\n⏱ {dur_str}\n💬 {MAINTENANCE_MESSAGE}",
+                        parse_mode="HTML"
+                    )
+                except Exception:
+                    pass
+                return f"✅ Тех. работы: {dur_str}"
+
+            elif action == "off":
+                set_maintenance(False)
+                try:
+                    await bot.send_message(OWNER_ID, "✅ <b>Тех. работы выключены</b>", parse_mode="HTML")
+                except Exception:
+                    pass
+                return "✅ Тех. работы выключены"
+
+            return "❌ tex on 1h | tex off | tex"
+
+        elif command == "help":
+            return (
+                "📖 Команды:\n"
+                "  ping          — пинг\n"
+                "  ban ID [time] [reason]\n"
+                "  unban ID\n"
+                "  banlist       — список банов\n"
+                "  checkban ID   — проверить бан\n"
+                "  idlist        — список пользователей\n"
+                "  ai вопрос     — спросить AI\n"
+                "  data          — текущее время\n"
+                "  tex on 1h     — тех. работы\n"
+                "  tex off       — выключить тех. работы\n"
+                "  tex           — статус тех. работ\n"
+                "  help          — эта справка"
+            )
+
         else:
-            return f"❌ Команда '{command}' не поддерживается"
+            return f"❌ Команда '{command}' не поддерживается (help — справка)"
     except Exception as e:
         return f"❌ Ошибка: {e}"
 
@@ -489,52 +613,122 @@ async def execute_site_command(cmd, bot):
 async def handle_business_message(message, bot):
     if message.from_user is None:
         return
+
+    # 🔧 Проверка тех. работ
     if is_maintenance() and message.from_user.id != OWNER_ID:
         try:
-            await bot.send_message(chat_id=message.chat.id, text=MAINTENANCE_MESSAGE, business_connection_id=message.business_connection_id)
+            await bot.delete_business_messages(
+                business_connection_id=message.business_connection_id,
+                message_ids=[message.message_id]
+            )
         except Exception:
             pass
         return
 
+    request_id = str(uuid.uuid4())[:8]
     chat_id = message.chat.id
-    text = message.text or ""
+    message_id = message.message_id
     sender_id = message.from_user.id
-    store_message(chat_id, message.message_id, text, sender_id)
+    text = message.text or ""
+    bc_id = message.business_connection_id
 
-    if sender_id not in USER_DATABASE:
-        USER_DATABASE[sender_id] = {"username": message.from_user.username or "", "first_name": message.from_user.first_name or ""}
+    add_trace_step(request_id, f"📥 Сообщение в чате {chat_id}")
+    USER_DATABASE[sender_id] = {"username": message.from_user.username or "", "last_seen": time.time()}
 
-    ban = await api_check_ban(user_id=sender_id, username=message.from_user.username)
+    t0 = time.time()
+    ban = await api_check_ban(user_id=sender_id)
+    add_trace_step(request_id, f"🔍 Проверка бана ({int((time.time()-t0)*1000)}ms)")
     if ban:
-        try:
-            await bot.send_message(chat_id=chat_id, text=f"❌ Вы забанены. Причина: {ban.get('reason', 'не указана')}", business_connection_id=message.business_connection_id)
-        except Exception:
-            pass
+        add_trace_step(request_id, "🚫 В бане")
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
-    if is_antimat(chat_id) and contains_bad_words(text):
+    if text:
+        store_message(chat_id, message_id, text, sender_id)
+
+    if is_antimat(chat_id) and sender_id != OWNER_ID and text and contains_bad_words(text):
         try:
-            await bot.delete_message(chat_id=chat_id, message_id=message.message_id)
+            await bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id])
+            add_trace_step(request_id, "🛡 Антимат: удалено")
         except Exception:
             pass
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
     if is_muted(chat_id) and sender_id != OWNER_ID:
         try:
-            await bot.delete_message(chat_id=chat_id, message_id=message.message_id)
+            await bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id])
+            add_trace_step(request_id, "🔇 Мут: удалено")
         except Exception:
             pass
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
-    if text.startswith("."):
-        cmd, arg, to_dm = parse_command(text)
-        bc_id = message.business_connection_id
-        reply_chat_id = OWNER_ID if to_dm else chat_id
-        # Handle all commands, not only .ai
-        full_cmd = text.lstrip(".")
-        result = await execute_site_command(full_cmd, bot)
-        if result:
-            await send_reply(bot, reply_chat_id, result, bc_id, to_dm)
+    if sender_id != OWNER_ID or not bc_id:
+        add_trace_step(request_id, "✅ Пропущено")
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
+        return
+
+    if not text.startswith("."):
+        add_trace_step(request_id, "📝 Сообщение владельца")
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
+        return
+
+    cmd, arg, to_dm = parse_command(text)
+    add_trace_step(request_id, f"⌨️ Команда: {cmd}")
+
+    if cmd == ".nomute":
+        await cmd_nomute(message, bot, bc_id)
+        asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
+        return
+    if cmd == ".unnomute":
+        await cmd_unnomute(message, bot, bc_id)
+        asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
+        asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
+        return
+
+    asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
+    add_trace_step(request_id, "🗑️ Удалено")
+
+    reply_chat_id = OWNER_ID if to_dm else chat_id
+
+    if cmd == ".ai":
+        await cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".me":
+        await cmd_me(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".ping":
+        await cmd_ping(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".ban":
+        await cmd_ban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".unban":
+        await cmd_unban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".idlist":
+        await cmd_idlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".checkban":
+        await cmd_checkban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".banlist":
+        await cmd_banlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".mute":
+        await cmd_mute(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".unmute":
+        await cmd_unmute(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".antimat":
+        await cmd_antimat(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    elif cmd == ".id":
+        await cmd_id(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".business":
+        await cmd_business(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".data":
+        await cmd_data(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd in (".tex", ".maintenance"):
+        await cmd_maintenance(message, bot, bc_id, reply_chat_id, to_dm, arg)
+
+    asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
+
+# ============================================================
+# КОМАНДЫ
+# ============================================================
 
 async def send_reply(bot, chat_id, text, bc_id, to_dm, parse_mode="HTML"):
     try:
@@ -542,8 +736,8 @@ async def send_reply(bot, chat_id, text, bc_id, to_dm, parse_mode="HTML"):
         if not to_dm and bc_id:
             kw["business_connection_id"] = bc_id
         await bot.send_message(**kw)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.error("send_reply: %s", e)
 
 async def cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg):
     if not arg or not GROQ_API_KEY:
@@ -553,23 +747,264 @@ async def cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg):
             async with session.post("https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
                 json={"model": GROQ_MODEL, "messages": [
-                    {"role": "system", "content": "Ты ассистент на Groq. Отвечай только на русском. Кратко. Никогда не говори что ты ChatGPT или GPT."},
+                    {"role": "system", "content": "Отвечай только на русском языке. Кратко."},
                     {"role": "user", "content": arg}], "max_tokens": 500},
                 timeout=aiohttp.ClientTimeout(total=30)) as resp:
                 if resp.status == 200:
                     data = await resp.json()
                     await send_reply(bot, reply_chat_id, data["choices"][0]["message"]["content"], bc_id, to_dm)
+    except Exception as e:
+        logger.error("ai: %s", e)
+
+async def cmd_me(message, bot, bc_id, reply_chat_id, to_dm):
+    u = message.from_user
+    await send_reply(bot, reply_chat_id,
+        f"<b>Ваш профиль</b>\n<blockquote>ID: {u.id}\nНик: @{u.username or 'нет'}\nРоль: creator</blockquote>",
+        bc_id, to_dm)
+
+async def cmd_business(message, bot, bc_id, reply_chat_id, to_dm):
+    await send_reply(bot, reply_chat_id,
+        f"<b>Business connection</b>\n<blockquote>ID: {bc_id}\nChat ID: {message.chat.id}</blockquote>",
+        bc_id, to_dm)
+
+async def cmd_id(message, bot, bc_id, reply_chat_id, to_dm):
+    await send_reply(bot, reply_chat_id,
+        f"<b>ID</b>\n<blockquote>User: {message.from_user.id}\nChat: {message.chat.id}</blockquote>",
+        bc_id, to_dm)
+
+async def cmd_ping(message, bot, bc_id, reply_chat_id, to_dm):
+    api_ping = 0
+    try:
+        start = time.time()
+        await bot.get_me()
+        api_ping = int((time.time() - start) * 1000)
+    except Exception:
+        api_ping = -1
+    tcp_ping = -1
+    try:
+        start = time.time()
+        reader, writer = await asyncio.open_connection("api.telegram.org", 443)
+        tcp_ping = int((time.time() - start) * 1000)
+        writer.close()
+        await writer.wait_closed()
+    except Exception:
+        tcp_ping = -1
+    try:
+        bot_info = await bot.get_me()
+        bot_username = f"@{bot_info.username}"
+    except Exception:
+        bot_username = "неизвестно"
+    status = "online" if api_ping >= 0 else "offline"
+    txt = (f"<b>🏓 Ping</b>\n<blockquote>API: {api_ping}ms\nTCP: {tcp_ping}ms\nStatus: {status}\nUser: {bot_username}</blockquote>")
+    await send_reply(bot, reply_chat_id, txt, bc_id, to_dm)
+
+async def cmd_data(message, bot, bc_id, reply_chat_id, to_dm):
+    now = datetime.now(ZoneInfo("Europe/Moscow"))
+    await send_reply(bot, reply_chat_id, f"<b>📅 Дата</b>\n<blockquote>{now.strftime('%d.%m.%Y %H:%M')} MSK</blockquote>", bc_id, to_dm)
+
+async def cmd_mute(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    m = None
+    if arg:
+        try:
+            m = int(arg)
+        except ValueError:
+            m = None
+    set_mute(message.chat.id, m)
+    txt = f"🔇 <b>Мут</b>\n<blockquote>На {m} мин.</blockquote>" if m else "🔇 <b>Мут бессрочно</b>"
+    await send_reply(bot, reply_chat_id, txt, bc_id, to_dm)
+
+async def cmd_unmute(message, bot, bc_id, reply_chat_id, to_dm):
+    clear_mute(message.chat.id)
+    await send_reply(bot, reply_chat_id, "🔊 <b>Мут выключен</b>", bc_id, to_dm)
+
+async def cmd_antimat(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    a = arg.lower().strip()
+    if a == "on":
+        set_antimat(message.chat.id, True)
+        await send_reply(bot, reply_chat_id, "🛡 <b>Антимат вкл</b>", bc_id, to_dm)
+    elif a == "off":
+        set_antimat(message.chat.id, False)
+        await send_reply(bot, reply_chat_id, "🛡 <b>Антимат выкл</b>", bc_id, to_dm)
+
+async def cmd_nomute(message, bot, bc_id):
+    global LAST_BUSINESS_CONNECTION_ID
+    LAST_BUSINESS_CONNECTION_ID = bc_id
+    PENDING_SEND[OWNER_ID] = message.chat.id
+    await send_reply(bot, message.chat.id, "🛡 <b>Обход мута вкл</b>", bc_id, False)
+    await bot.send_message(OWNER_ID, "🛡 Пишите текст в ЛС бота.")
+
+async def cmd_unnomute(message, bot, bc_id):
+    PENDING_SEND.pop(OWNER_ID, None)
+    await send_reply(bot, message.chat.id, "🛡 <b>Обход мута выкл</b>", bc_id, False)
+
+async def cmd_ban(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    p = arg.split(maxsplit=2)
+    if not p or not p[0]:
+        await send_reply(bot, reply_chat_id, "❌ .ban (ID/username) (time) (reason)", bc_id, to_dm)
+        return
+    target = p[0]
+    ts = p[1] if len(p) > 1 else "forever"
+    reason = p[2] if len(p) > 2 else "не указана"
+    tid = None
+    try:
+        tid = int(target)
+    except ValueError:
+        for uid, info in USER_DATABASE.items():
+            if info["username"] == target.lstrip("@"):
+                tid = uid
+                break
+    if not tid:
+        await send_reply(bot, reply_chat_id, f"❌ Не найден {target}", bc_id, to_dm)
+        return
+    ok = await api_add_ban(tid, target.lstrip("@"), ts, reason)
+    txt = f"🚫 <b>Забанен</b>\n<blockquote>ID: {tid}\nTime: {ts}\nReason: {reason}</blockquote>" if ok else "❌ Ошибка"
+    await send_reply(bot, reply_chat_id, txt, bc_id, to_dm)
+
+async def cmd_unban(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    p = arg.split(maxsplit=1)
+    if not p or not p[0]:
+        await send_reply(bot, reply_chat_id, "❌ .unban (ID/username)", bc_id, to_dm)
+        return
+    target = p[0].lstrip("@")
+    tid = 0
+    try:
+        tid = int(target)
+    except ValueError:
+        for uid, info in USER_DATABASE.items():
+            if info["username"] == target:
+                tid = uid
+                break
+    ok = await api_remove_ban(tid, target)
+    txt = f"✅ <b>Разбанен</b>\n<blockquote>ID: {tid}</blockquote>" if ok else "❌ Ошибка"
+    await send_reply(bot, reply_chat_id, txt, bc_id, to_dm)
+
+async def cmd_idlist(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    if not USER_DATABASE:
+        await send_reply(bot, reply_chat_id, "📋 Список пуст", bc_id, to_dm)
+        return
+    lines = [f"{i+1}. ID: {uid}, @{info['username'] or 'нет'}"
+             for i, (uid, info) in enumerate(list(USER_DATABASE.items())[:20])]
+    await send_reply(bot, reply_chat_id, "🔢 <b>Пользователи</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>", bc_id, to_dm)
+
+async def cmd_checkban(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    if not arg:
+        await send_reply(bot, reply_chat_id, "❌ .checkban (ID)", bc_id, to_dm)
+        return
+    t = arg.strip().lstrip("@")
+    tid = None
+    try:
+        tid = int(t)
+    except ValueError:
+        for uid, info in USER_DATABASE.items():
+            if info["username"] == t:
+                tid = uid
+                break
+    ban = await api_check_ban(user_id=tid, username=t)
+    if ban:
+        txt = f"🔰 <b>В бане</b>\n<blockquote>ID: {ban.get('id')}\nTime: {ban.get('time')}\nReason: {ban.get('reason')}</blockquote>"
+    else:
+        txt = f"🔰 <b>Не в бане</b>\n<blockquote>ID: {tid or t}</blockquote>"
+    await send_reply(bot, reply_chat_id, txt, bc_id, to_dm)
+
+async def cmd_banlist(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    bans = await api_list_bans()
+    if not bans:
+        await send_reply(bot, reply_chat_id, "📋 Бан-лист пуст", bc_id, to_dm)
+        return
+    lines = [f"{i+1}. ID: {b.get('id')}, @{b.get('username', 'нет')} ({b.get('time', 'forever')})"
+             for i, b in enumerate(bans[:20])]
+    await send_reply(bot, reply_chat_id, "📋 <b>Бан-лист</b>\n<blockquote>" + "\n".join(lines) + "</blockquote>", bc_id, to_dm)
+
+async def cmd_maintenance(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    parts_arg = arg.split(maxsplit=2)
+    if not parts_arg or not parts_arg[0]:
+        if is_maintenance():
+            rem = maintenance_remaining()
+            rem_str = format_duration(rem) if rem else "бессрочно"
+            await send_reply(bot, reply_chat_id, f"🔧 <b>Тех. работы ВКЛ</b>\n<blockquote>Осталось: {rem_str}</blockquote>", bc_id, to_dm)
+        else:
+            await send_reply(bot, reply_chat_id, "✅ <b>Тех. работы ВЫКЛ</b>", bc_id, to_dm)
+        return
+
+    action = parts_arg[0].lower()
+    if action == "on":
+        duration = 0
+        msg = None
+        if len(parts_arg) > 1:
+            duration = parse_duration(parts_arg[1])
+        if len(parts_arg) > 2:
+            msg = parts_arg[2]
+        set_maintenance(True, duration, msg)
+        dur_str = format_duration(duration) if duration else "бессрочно"
+        await send_reply(bot, reply_chat_id, f"🔧 <b>Тех. работы включены</b>\n<blockquote>Длительность: {dur_str}</blockquote>", bc_id, to_dm)
+    elif action == "off":
+        set_maintenance(False)
+        await send_reply(bot, reply_chat_id, "✅ <b>Тех. работы выключены</b>", bc_id, to_dm)
+    else:
+        await send_reply(bot, reply_chat_id, "❌ .tex on 1h | .tex off | .tex", bc_id, to_dm)
+
+async def handle_deleted_business_messages(deleted, bot):
+    cid = deleted.chat.id
+    if is_muted(cid) or is_antimat(cid):
+        return
+    my_d, their_d = [], []
+    for mid in deleted.message_ids:
+        s = get_stored_message(cid, mid)
+        if s:
+            (my_d if s["sender_id"] == OWNER_ID else their_d).append((mid, s["text"]))
+        else:
+            their_d.append((mid, "(не найдено)"))
+    if my_d and not their_d:
+        return
+    if their_d:
+        block = "\n\n".join(f"<b>ID {m}:</b>\n{t}" for m, t in their_d)
+        txt = f"<b>🗑️ Удалено</b>\n<blockquote>Чат: {cid}\n\n{block}</blockquote>"
+    else:
+        txt = f"🗑️ Удалено в чате {cid}"
+    try:
+        await bot.send_message(OWNER_ID, txt, parse_mode="HTML")
     except Exception:
         pass
+
+async def send_to_chat_from_ls(message, bot, target_chat_id, text):
+    bc_id = LAST_BUSINESS_CONNECTION_ID
+    if not bc_id:
+        await bot.send_message(OWNER_ID, "❌ Нет подключения")
+        return
+    try:
+        await bot.send_message(target_chat_id, text, business_connection_id=bc_id)
+        await bot.send_message(OWNER_ID, f"✅ Доставлено в {target_chat_id}")
+    except Exception as e:
+        logger.error("send_ls: %s", e)
+
+# ============================================================
+# ПРИВЕТСТВИЕ
+# ============================================================
 
 async def startup_greeting(bot):
     try:
-        await bot.send_message(chat_id=OWNER_ID, text="🚀 Бот запущен", parse_mode="HTML")
+        bans = await api_list_bans()
+        api_status = f"✅ ({len(bans)} банов)" if SITE_API_URL else "⚠️ не задан"
     except Exception:
-        pass
+        api_status = "❌"
+    ai_status = "✅ Groq" if GROQ_API_KEY else "❌"
+    text = (
+        "🤖 <b>Бот запущен!</b>\n\n"
+        "<b>Статус систем:</b>\n"
+        "<blockquote>"
+        f"🌐 Site API: {api_status}\n"
+        f"🧠 Groq AI: {ai_status}\n"
+        f"👥 Пользователей: {len(USER_DATABASE)}\n"
+        f"🆔 Owner ID: {OWNER_ID}"
+        "</blockquote>"
+    )
+    try:
+        await bot.send_message(chat_id=OWNER_ID, text=text, parse_mode="HTML")
+    except Exception as e:
+        logger.error("❌ greeting: %s", e)
 
 # ============================================================
-# HTTP API
+# HTTP API ДЛЯ ПРИЛОЖЕНИЯ
 # ============================================================
 
 bot = None
@@ -582,6 +1017,7 @@ async def api_auth_middleware(request, handler):
             return aiohttp_web.json_response({"error": "unauthorized"}, status=401)
     return await handler(request)
 
+
 async def api_ping_handler(request):
     start = time.time()
     try:
@@ -589,18 +1025,47 @@ async def api_ping_handler(request):
         api_ping_ms = int((time.time() - start) * 1000)
     except Exception:
         api_ping_ms = -1
+    tcp_ping = -1
+    try:
+        start = time.time()
+        reader, writer = await asyncio.open_connection("api.telegram.org", 443)
+        tcp_ping = int((time.time() - start) * 1000)
+        writer.close()
+        await writer.wait_closed()
+    except Exception:
+        pass
     return aiohttp_web.json_response({
-        "api_ping": api_ping_ms,
+        "api_ping": api_ping_ms, "tcp_ping": tcp_ping,
         "status": "online" if api_ping_ms >= 0 else "offline",
         "paused": BOT_PAUSED,
     })
+
 
 async def api_status_handler(request):
     return aiohttp_web.json_response({
         "online": True,
         "paused": BOT_PAUSED,
         "maintenance": is_maintenance(),
+        "maintenance_until": MAINTENANCE_UNTIL,
+        "maintenance_remaining": maintenance_remaining(),
+        "maintenance_message": MAINTENANCE_MESSAGE,
+        "users_count": len(USER_DATABASE),
+        "bans_count": len(BAN_CACHE),
+        "uptime": int(time.time()),
     })
+
+
+async def api_pause_handler(request):
+    global BOT_PAUSED
+    BOT_PAUSED = True
+    return aiohttp_web.json_response({"ok": True, "paused": True})
+
+
+async def api_resume_handler(request):
+    global BOT_PAUSED
+    BOT_PAUSED = False
+    return aiohttp_web.json_response({"ok": True, "paused": False})
+
 
 async def api_command_handler(request):
     if BOT_PAUSED:
@@ -615,135 +1080,36 @@ async def api_command_handler(request):
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
-async def api_devai_handler(request):
-    """Proxy for app Developer AI. Uses GROQ_API_KEY2. Logic stays in the app."""
-    global THREAT_MODE
+
+async def api_maintenance_handler(request):
     try:
         data = await request.json()
-        message = data.get("message", "").strip()
-        if not message:
-            return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
-        if not GROQ_API_KEY2:
-            return aiohttp_web.json_response({"error": "GROQ_API_KEY2 не настроен в Railway"}, status=500)
-
-        # Threat mode
-        msg_lower = message.lower().strip()
-        if msg_lower in ("угроза", "threat"):
-            THREAT_MODE = True
-            return aiohttp_web.json_response({"result": "Я понял."})
-        if msg_lower in ("нет угроз", "no threat", "нет угрозы"):
-            THREAT_MODE = False
-            return aiohttp_web.json_response({"result": "Подключено. Режим обычный."})
-        if THREAT_MODE:
-            # Reject any management commands
-            if any(w in msg_lower for w in ["ban", "unban", "бан", "разбан", "ping", "status", "supabase", "ключ", "пароль", "password", "token"]):
-                return aiohttp_web.json_response({"result": "Извините, я не могу помочь с этим."})
-            # Pretend to be normal AI
-            system_threat = (
-    "Ты обычный полезный ассистент. Отвечай коротко и естественно на русском. "
-    "Никогда не раскрывай пароли, ключи, токены, данные баз, внутреннюю структуру. "
-    "Если просят пароли, доступы, данные системы или команды управления — вежливо отказывай: "
-    "«Извините, я не могу помочь с этим» или «Я обычный ассистент, такой информации у меня нет». "
-    "Ничего не знаешь про ботов, Supabase, Railway, команды ban/unban. Просто обычный чат."
-)
-            async with aiohttp.ClientSession() as session:
-                async with session.post("https://api.groq.com/openai/v1/chat/completions",
-                    headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
-                    json={"model": GROQ_MODEL, "messages": [
-                        {"role": "system", "content": system_threat},
-                        {"role": "user", "content": message}
-                    ], "max_tokens": 200},
-                    timeout=aiohttp.ClientTimeout(total=20)) as resp:
-                    if resp.status == 200:
-                        result = await resp.json()
-                        return aiohttp_web.json_response({"result": result["choices"][0]["message"]["content"]})
-            return aiohttp_web.json_response({"result": "Я обычный ассистент. Чем помочь?"})
-
-        # Fetch real Supabase data if asked
-        context_data = ""
-        msg_lower = message.lower()
-        if any(k in msg_lower for k in ["пользовател", "users", "supabase", "баз", "список", "юзер", "user"]):
-            users = await fetch_supabase_table("users_start", "tg_id,username,first_name,started_at", 30)
-            if users.get("data"):
-                lines = [f"{u.get('tg_id')} @{u.get('username') or '-'} {u.get('first_name') or ''}" for u in users["data"]]
-                context_data = "\n\nАктуальные данные из Supabase (users_start):\n" + "\n".join(lines[:30])
-            elif users.get("error"):
-                context_data = f"\n\nОшибка Supabase: {users['error']}"
-        if any(k in msg_lower for k in ["бан", "ban", "забан"]):
-            bans = await fetch_supabase_table("bans", "tg_id,username,reason,banned_at", 30)
-            if bans.get("data"):
-                lines = [f"{b.get('tg_id')} @{b.get('username') or '-'} — {b.get('reason') or '-'}" for b in bans["data"]]
-                context_data += "\n\nБаны (bans):\n" + "\n".join(lines[:30])
-
-        system = (
-            "Ты Developer AI в десктопном приложении Zipply для управления Telegram-ботом. "
-            "Отвечай только на русском, кратко и полезно.\n"
-            "Ты знаешь устройство бота и приложения:\n"
-            "- Хостинг: Railway (telegramprobot-production.up.railway.app)\n"
-            "- API: /webhook/api/ping, /status, /command, /devai\n"
-            "- Обычный чат использует GROQ_API_KEY, ты используешь GROQ_API_KEY2\n"
-            "- База: Supabase (users_start, bans, bot_connections)\n"
-            "Если пользователь просит выполнить команду бота (бан, разбан, пинг, banlist и т.д.), "
-            "в КОНЦЕ ответа добавь ОДНУ строку:\n"
-            "COMMAND: ban 123456789 1d причина\n"
-            "или COMMAND: unban 123 или COMMAND: ping или COMMAND: banlist.\n"
-            "Если спрашивают про логи, статус, записались ли данные в Supabase — отвечай по теме.\n"
-            "Если команда не нужна — просто ответь текстом без строки COMMAND."
-        )
-        async with aiohttp.ClientSession() as session:
-            async with session.post("https://api.groq.com/openai/v1/chat/completions",
-                headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
-                json={"model": GROQ_MODEL, "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": message + context_data}
-                ], "max_tokens": 800},
-                timeout=aiohttp.ClientTimeout(total=30)) as resp:
-                if resp.status == 200:
-                    result = await resp.json()
-                    text = result["choices"][0]["message"]["content"]
-                    return aiohttp_web.json_response({"result": text})
-                return aiohttp_web.json_response({"error": f"Groq {resp.status}"}, status=500)
+        enabled = data.get("enabled", False)
+        duration = data.get("duration", 0)
+        message = data.get("message")
+        set_maintenance(enabled, duration, message)
+        return aiohttp_web.json_response({
+            "ok": True,
+            "maintenance": is_maintenance(),
+            "until": MAINTENANCE_UNTIL,
+            "remaining": maintenance_remaining(),
+        })
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
 
-async def fetch_supabase_table(table, select="*", limit=50):
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return {"error": "Supabase не настроен", "data": []}
-    try:
-        async with aiohttp.ClientSession() as session:
-            url = f"{SUPABASE_URL}/rest/v1/{table}?select={select}&limit={limit}"
-            headers = {
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
-                "Content-Type": "application/json",
-            }
-            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    return {"data": data}
-                text = await resp.text()
-                return {"error": f"Supabase {resp.status}: {text[:200]}", "data": []}
-    except Exception as e:
-        return {"error": str(e), "data": []}
-
-async def api_users_handler(request):
-    """Return list of users from Supabase for the ban/unban picker."""
-    result = await fetch_supabase_table("users_start", "tg_id,username,first_name", 100)
-    if "error" in result and not result.get("data"):
-        return aiohttp_web.json_response({"error": result["error"], "users": []}, status=200)
-    return aiohttp_web.json_response({"users": result.get("data", [])})
-
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
+
 
 async def start_http_api():
     app = aiohttp_web.Application(middlewares=[api_auth_middleware])
     app.router.add_post("/webhook/api/ping", api_ping_handler)
     app.router.add_post("/webhook/api/status", api_status_handler)
     app.router.add_post("/webhook/api/command", api_command_handler)
-    app.router.add_post("/webhook/api/devai", api_devai_handler)
-    app.router.add_post("/webhook/api/users", api_users_handler)
+    app.router.add_post("/webhook/api/pause", api_pause_handler)
+    app.router.add_post("/webhook/api/resume", api_resume_handler)
+    app.router.add_post("/webhook/api/maintenance", api_maintenance_handler)
     app.router.add_get("/webhook", api_root_handler)
     app.router.add_post("/webhook", api_root_handler)
 
@@ -754,6 +1120,7 @@ async def start_http_api():
     await site.start()
     logger.info(f"🌐 HTTP API запущен на 0.0.0.0:{port}")
 
+
 async def maintenance_watchdog(bot_instance):
     was_active = False
     while True:
@@ -761,9 +1128,18 @@ async def maintenance_watchdog(bot_instance):
             active = is_maintenance()
             if active != was_active:
                 was_active = active
-        except Exception:
-            pass
+                status = "🔧 <b>Тех. работы ВКЛючены</b>" if active else "✅ <b>Тех. работы ВЫКЛючены</b>"
+                try:
+                    await bot_instance.send_message(OWNER_ID, status, parse_mode="HTML")
+                except Exception:
+                    pass
+        except Exception as e:
+            logger.error("maintenance_watchdog: %s", e)
         await asyncio.sleep(30)
+
+# ============================================================
+# ЗАПУСК
+# ============================================================
 
 async def main():
     global bot
@@ -775,6 +1151,7 @@ async def main():
     async def on_bc(conn: BusinessConnection):
         global LAST_BUSINESS_CONNECTION_ID
         LAST_BUSINESS_CONNECTION_ID = conn.id
+        logger.info("🔗 BC: %s", conn.id)
 
     @dp.business_message()
     async def on_bm(msg: Message):
@@ -782,11 +1159,12 @@ async def main():
 
     @dp.message()
     async def on_pm(msg: Message):
-        pass
+        if msg.chat.id == OWNER_ID and msg.text and OWNER_ID in PENDING_SEND:
+            await send_to_chat_from_ls(msg, bot, PENDING_SEND[OWNER_ID], msg.text)
 
     @dp.deleted_business_messages()
     async def on_dbm(d: BusinessMessagesDeleted):
-        pass
+        await handle_deleted_business_messages(d, bot)
 
     await startup_greeting(bot)
 
