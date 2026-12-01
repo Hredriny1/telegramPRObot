@@ -384,3 +384,59 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pin-card input { width: 100%; text-align: center; font-size: 18px; letter-spacing: 4px; margin: 12px 0; }
 
 .log-count { color: var(--accent-2); font-weight: 600; margin-left: 4px; }
+
+.status-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin: 12px 20px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.status-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: var(--bg-3);
+}
+.status-card-icon.online { color: var(--green); }
+.status-card-icon.offline { color: var(--red); }
+.status-card-title { font-weight: 600; font-size: 15px; }
+.status-card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.status-card-fails {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--yellow);
+}
+
+.toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 300;
+}
+.toast {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  min-width: 240px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  animation: toastIn 0.2s ease;
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.toast-success { border-left: 3px solid var(--green); }
+.toast-error { border-left: 3px solid var(--red); }
+.toast-warn { border-left: 3px solid var(--yellow); }
