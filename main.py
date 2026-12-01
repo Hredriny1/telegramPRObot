@@ -1164,7 +1164,21 @@ async def api_devai_handler(request):
             if users.get("data"):
                 lines = [f"{u.get('tg_id')} @{u.get('username') or '-'}" for u in users["data"]]
                 context = "\n\nДанные users_start:\n" + "\n".join(lines[:30])
-        system = "Ты Developer AI. Отвечай на русском. Можешь выполнять команды бота."
+        system = """Ты Developer AI для Telegram-бота. Твоя задача — выполнять команды управления ботом.
+
+Доступные команды:
+- ban <ID> <время> <причина> — забанить пользователя
+- unban <ID> — разбанить
+- banlist — показать список банов
+- idlist — список пользователей
+- ping — проверить статус бота
+- checkban <ID> — проверить бан
+
+Когда пользователь просит выполнить действие (бан, разбан, список), отвечай COMMAND: <команда>
+Например: COMMAND: banlist
+Или: COMMAND: ban 123456789 1d Спам
+
+Отвечай на русском, кратко. Не притворяйся обычным ассистентом."""
         async with aiohttp.ClientSession() as session:
             async with session.post("https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {GROQ_API_KEY2}", "Content-Type": "application/json"},
