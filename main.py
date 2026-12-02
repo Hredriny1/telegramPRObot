@@ -39,6 +39,9 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = "openai/gpt-oss-120b"
 
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+
 APP_TOKEN = "871410danil"
 
 if not BOT_TOKEN:
@@ -1098,6 +1101,30 @@ async def api_maintenance_handler(request):
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
 
+
+async def insert_supabase(table, data):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        logger.warning("Supabase not configured")
+        return False
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{SUPABASE_URL}/rest/v1/{table}"
+            headers = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "Content-Type": "application/json",
+                "Prefer": "return=minimal"
+            }
+            async with session.post(url, headers=headers, json=data, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status in (200, 201):
+                    return True
+                body = await resp.text()
+                logger.error("Supabase insert error %s: %s", resp.status, body)
+                return False
+    except Exception as e:
+        logger.error("Supabase insert exception: %s", e)
+        return False
+
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
 
@@ -1159,6 +1186,26 @@ async def main():
 
     @dp.message()
     async def on_pm(msg: Message):
+        # /start from anyone
+        if msg.text and msg.text.lower().strip() in ("start", "/start"):
+            try:
+                await bot.send_message(chat_id=msg.chat.id, text="Работает")
+            except Exception as e:
+                logger.error("Start reply error: %s", e)
+            now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
+            ok = await insert_supabase("users_start", {
+                "tg_id": msg.from_user.id,
+                "username": msg.from_user.username or "",
+                "first_name": msg.from_user.first_name or "",
+                "started_at": now
+            })
+            if not ok:
+                try:
+                    await bot.send_message(OWNER_ID, f"❌ Ошибка записи users_start\nID: {msg.from_user.id}")
+                except Exception:
+                    pass
+            return
+        # Owner pending
         if msg.chat.id == OWNER_ID and msg.text and OWNER_ID in PENDING_SEND:
             await send_to_chat_from_ls(msg, bot, PENDING_SEND[OWNER_ID], msg.text)
 
