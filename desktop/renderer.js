@@ -710,3 +710,22 @@ function checkPin() {
   }
 }
 setTimeout(checkPin, 100);
+
+function showUsersSkeleton(container) {
+  if (!container) return;
+  container.innerHTML = Array.from({ length: 3 }, () =>
+    '<div class="skeleton" style="height:44px;border-radius:8px;margin-bottom:6px"></div>'
+  ).join('');
+}
+
+// Bot toggle switch
+const botToggle = document.getElementById('botToggle');
+if (botToggle) {
+  botToggle.addEventListener('change', () => {
+    if (botToggle.checked) {
+      document.getElementById('btnOn')?.click();
+    } else {
+      document.getElementById('btnOff')?.click();
+    }
+  });
+}
