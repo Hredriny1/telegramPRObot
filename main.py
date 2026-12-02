@@ -711,17 +711,14 @@ async def handle_business_message(message, bot):
 
     if cmd == ".nomute":
         await cmd_nomute(message, bot, bc_id)
-        asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
     if cmd == ".unnomute":
         await cmd_unnomute(message, bot, bc_id)
-        asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
-    asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
-    add_trace_step(request_id, "🗑️ Удалено")
+    add_trace_step(request_id, "⌨️ Команда обработана")
 
     reply_chat_id = OWNER_ID if to_dm else chat_id
 
