@@ -323,7 +323,7 @@ async function sendMessage() {
   addLog('info', `Запрос к AI: ${text.slice(0, 60)}...`, 'ai');
   const loading = document.createElement('div');
   loading.className = 'msg ai';
-  loading.innerHTML = '<div class="avatar">AI</div><div class="bubble">Думаю...</div>';
+  loading.innerHTML = '<div class="avatar">AI</div><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>';
   messagesEl.appendChild(loading);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   try {
@@ -710,39 +710,3 @@ function checkPin() {
   }
 }
 setTimeout(checkPin, 100);
-
-// Ripple effect
-document.addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  const r = btn.getBoundingClientRect();
-  const dot = document.createElement('span');
-  dot.className = 'ripple';
-  dot.style.left = (e.clientX - r.left) + 'px';
-  dot.style.top = (e.clientY - r.top) + 'px';
-  btn.style.position = 'relative';
-  btn.style.overflow = 'hidden';
-  btn.appendChild(dot);
-  setTimeout(() => dot.remove(), 600);
-});
-
-// Tab indicator
-function moveTabIndicator() {
-  const container = document.getElementById('consoleTabs');
-  if (!container) return;
-  const active = container.querySelector('.console-tab.active');
-  if (!active) return;
-  let bar = container.querySelector('.tab-indicator');
-  if (!bar) {
-    bar = document.createElement('span');
-    bar.className = 'tab-indicator';
-    container.appendChild(bar);
-  }
-  bar.style.width = active.offsetWidth + 'px';
-  bar.style.transform = 'translateX(' + active.offsetLeft + 'px)';
-}
-
-document.querySelectorAll('.console-tab').forEach(tab => {
-  tab.addEventListener('click', () => setTimeout(moveTabIndicator, 10));
-});
-setTimeout(moveTabIndicator, 100);
