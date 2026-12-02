@@ -853,3 +853,189 @@ window.api.getVersion().then((v) => {
   const rv = document.getElementById('railVersion');
   if (rv) rv.textContent = v;
 }).catch(() => {});
+
+// ===================================================================
+// DEV AI PACK: markdown-lite with code blocks, copy buttons,
+// ping sparkline with uptime, export to clipboard, Ctrl+K shortcut.
+// Everything below is built with DOM APIs (no innerHTML of user text).
+// ===================================================================
+(function devAIPack() {
+  const toastSafe = (msg, type) => {
+    if (typeof showToast === 'function') showToast(msg, type || 'success');
+  };
+
+  // --- markdown-lite: ```code``` blocks, `inline` code, **bold**
+  function buildRich(raw) {
+    const frag = document.createDocumentFragment();
+    const parts = String(raw).split('```');
+    parts.forEach((part, i) => {
+      if (i % 2 === 1) {
+        const lines = part.split('\n');
+        const lang = lines[0].trim();
+        const code = (lines.length > 1 ? lines.slice(1) : lines).join('\n').replace(/\n$/, '');
+        const wrap = document.createElement('div');
+        wrap.className = 'code-block';
+        const head = document.createElement('div');
+        head.className = 'code-head';
+        const label = document.createElement('span');
+        label.textContent = lang || 'code';
+        const copy = document.createElement('button');
+        copy.className = 'copy-mini';
+        copy.textContent = 'Копировать';
+        copy.addEventListener('click', () => {
+          navigator.clipboard.writeText(code).then(() => toastSafe('Код скопирован'));
+        });
+        head.appendChild(label);
+        head.appendChild(copy);
+        const pre = document.createElement('pre');
+        const codeEl = document.createElement('code');
+        codeEl.textContent = code;
+        pre.appendChild(codeEl);
+        wrap.appendChild(head);
+        wrap.appendChild(pre);
+        frag.appendChild(wrap);
+      } else {
+        const tokens = part.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/);
+        tokens.forEach((tk) => {
+          if (!tk) return;
+          if (tk.startsWith('`') && tk.endsWith('`') && tk.length > 2) {
+            const c = document.createElement('code');
+            c.className = 'inline-code';
+            c.textContent = tk.slice(1, -1);
+            frag.appendChild(c);
+          } else if (tk.startsWith('**') && tk.endsWith('**') && tk.length > 4) {
+            const b = document.createElement('strong');
+            b.textContent = tk.slice(2, -2);
+            frag.appendChild(b);
+          } else {
+            frag.appendChild(document.createTextNode(tk));
+          }
+        });
+      }
+    });
+    return frag;
+  }
+
+  // --- enhance every finished AI reply in Dev AI
+  const devMsgs = document.getElementById('devMessages');
+  if (devMsgs) {
+    const enhance = (node) => {
+      if (!(node instanceof HTMLElement)) return;
+      if (!node.classList.contains('msg') || !node.classList.contains('ai')) return;
+      if (node.dataset.enhanced) return;
+      if (node.querySelector('.typing')) return;
+      const bubble = node.querySelector('.bubble');
+      if (!bubble) return;
+      node.dataset.enhanced = '1';
+      const raw = bubble.textContent;
+      bubble.textContent = '';
+      bubble.appendChild(buildRich(raw));
+      const copy = document.createElement('button');
+      copy.className = 'msg-copy';
+      copy.title = 'Копировать ответ';
+      copy.textContent = 'Копировать';
+      copy.addEventListener('click', () => {
+        navigator.clipboard.writeText(raw).then(() => toastSafe('Ответ скопирован'));
+      });
+      bubble.appendChild(copy);
+    };
+    new MutationObserver((muts) => {
+      muts.forEach((m) => m.addedNodes.forEach(enhance));
+    }).observe(devMsgs, { childList: true });
+    devMsgs.querySelectorAll('.msg.ai').forEach(enhance);
+  }
+
+  // --- ping sparkline + uptime inside Dev AI strip
+  const strip = document.querySelector('.dev-strip');
+  const pingHist = [];
+  let onlineSince = null;
+  if (strip) {
+    const box = document.createElement('div');
+    box.className = 'spark-box';
+    box.innerHTML = '<div class="spark-head"><span>Пинг, последние 30 проверок</span><span id="sparkStat">—</span></div>';
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 300 46');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.classList.add('spark');
+    const area = document.createElementNS(svgNS, 'polygon');
+    area.classList.add('spark-area');
+    const line = document.createElementNS(svgNS, 'polyline');
+    line.classList.add('spark-line');
+    svg.appendChild(area);
+    svg.appendChild(line);
+    box.appendChild(svg);
+    strip.insertBefore(box, strip.querySelector('.chips'));
+
+    const draw = () => {
+      if (pingHist.length < 2) return;
+      const max = Math.max(...pingHist, 100);
+      const step = 300 / (30 - 1);
+      const pts = pingHist.map((v, i) => {
+        const x = (i * step).toFixed(1);
+        const y = (44 - (v / max) * 40).toFixed(1);
+        return `${x},${y}`;
+      });
+      line.setAttribute('points', pts.join(' '));
+      area.setAttribute('points', `0,46 ${pts.join(' ')} ${((pingHist.length - 1) * step).toFixed(1)},46`);
+    };
+
+    setInterval(() => {
+      const sub = document.getElementById('statusSub');
+      const iconCheck = document.getElementById('iconCheck');
+      const online = iconCheck && iconCheck.style.display === 'block';
+      const m = sub && sub.textContent.match(/(\d+)\s*мс/);
+      if (online && m) {
+        pingHist.push(Number(m[1]));
+        if (pingHist.length > 30) pingHist.shift();
+        draw();
+      }
+      if (online && !onlineSince) onlineSince = Date.now();
+      if (!online) onlineSince = null;
+      const stat = document.getElementById('sparkStat');
+      if (stat) {
+        if (!pingHist.length) {
+          stat.textContent = online ? 'замеряю...' : 'нет связи';
+        } else {
+          const avg = Math.round(pingHist.reduce((a, b) => a + b, 0) / pingHist.length);
+          const last = pingHist[pingHist.length - 1];
+          const up = onlineSince ? Math.floor((Date.now() - onlineSince) / 60000) : 0;
+          stat.textContent = `сейчас ${last} мс · среднее ${avg} мс · онлайн ${up} мин`;
+        }
+      }
+    }, 2000);
+  }
+
+  // --- export Dev AI chat to clipboard
+  const devTopRight = document.querySelector('#viewDevAI .topbar-right');
+  if (devTopRight) {
+    const exp = document.createElement('button');
+    exp.className = 'ghost-btn';
+    exp.textContent = 'Экспорт';
+    exp.title = 'Скопировать весь диалог Dev AI';
+    exp.addEventListener('click', () => {
+      const lines = [];
+      devMsgs.querySelectorAll('.msg').forEach((m) => {
+        const bubble = m.querySelector('.bubble');
+        if (!bubble || m.querySelector('.typing')) return;
+        const who = m.classList.contains('user') ? 'Ты' : 'Dev AI';
+        const clone = bubble.cloneNode(true);
+        clone.querySelectorAll('.msg-copy, .copy-mini').forEach((b) => b.remove());
+        const text = clone.textContent;
+        lines.push(`${who}: ${text.trim()}`);
+      });
+      if (!lines.length) return toastSafe('Диалог пуст', 'warn');
+      navigator.clipboard.writeText(lines.join('\n\n')).then(() => toastSafe('Диалог скопирован в буфер'));
+    });
+    devTopRight.insertBefore(exp, devTopRight.firstChild);
+  }
+
+  // --- Ctrl+K: jump to Dev AI and focus input
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      document.querySelector('.nav-item[data-view="devai"]')?.click();
+      document.getElementById('devInput')?.focus();
+    }
+  });
+})();
