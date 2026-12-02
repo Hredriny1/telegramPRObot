@@ -124,7 +124,8 @@
             <input type="checkbox" id="botToggle">
             <span class="slider"></span>
           </label>
-              <button id="btnRestart" class="btn-restart">Перезапуск</button>
+              <button id="lockBtn" class="ghost-btn">🔒 Заблокировать</button>
+          <button id="btnRestart" class="btn-restart">Перезапуск</button>
               <button id="btnOff" style="display:none" class="btn-off">Выключить</button>
               <button id="btnOn" style="display:none" class="btn-on" style="display:none">Включить</button>
             </div>
@@ -158,7 +159,21 @@
     </div>
   </div>
 
+  <div id="confirmOverlay" class="confirm-overlay" style="display:none">
+    <div class="confirm-card">
+      <h3 id="confirmTitle">Подтвердите действие</h3>
+      <pre id="confirmText" class="confirm-text"></pre>
+      <div class="confirm-actions">
+        <button id="confirmNo" class="ghost-btn">Отмена</button>
+        <button id="confirmYes" class="btn-off">Выполнить</button>
+      </div>
+    </div>
+  </div>
   <div id="toastContainer" class="toast-container"></div>
+  <div class="setting-card" style="margin:20px">
+      <h3>О приложении</h3>
+      <p class="muted" id="appVersion">Версия загружается...</p>
+    </div>
   <script src="renderer.js"></script>
 </body>
 </html>
