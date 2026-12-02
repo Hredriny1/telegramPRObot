@@ -718,7 +718,11 @@ async def handle_business_message(message, bot):
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
-    add_trace_step(request_id, "⌨️ Команда обработана")
+    try:
+        await bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id])
+        add_trace_step(request_id, "🗑️ Команда удалена")
+    except Exception as e:
+        logger.error("Delete command error: %s", e)
 
     reply_chat_id = OWNER_ID if to_dm else chat_id
 
