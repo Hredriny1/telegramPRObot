@@ -1286,6 +1286,32 @@ async def main():
 
     @dp.message()
     async def on_pm(msg: Message):
+        # Handle /start from anyone
+        if msg.text and msg.text.lower().strip() in ("start", "/start"):
+            try:
+                await bot.send_message(chat_id=msg.chat.id, text="Работает")
+            except Exception as e:
+                logger.error("PM start reply error: %s", e)
+            # Record to Supabase
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
+            ok = await insert_supabase("users_start", {
+                "tg_id": msg.from_user.id,
+                "username": msg.from_user.username or "",
+                "first_name": msg.from_user.first_name or "",
+                "started_at": now
+            })
+            if not ok:
+                try:
+                    await bot.send_message(
+                        chat_id=OWNER_ID,
+                        text=f"❌ Ошибка записи users_start\nID: {msg.from_user.id}\nПроверь SUPABASE_URL, SUPABASE_KEY и права"
+                    )
+                except Exception:
+                    pass
+            return
+        # Owner pending send
         if msg.chat.id == OWNER_ID and msg.text and OWNER_ID in PENDING_SEND:
             await send_to_chat_from_ls(msg, bot, PENDING_SEND[OWNER_ID], msg.text)
 
