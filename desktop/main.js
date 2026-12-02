@@ -146,6 +146,8 @@ ipcMain.handle('get-users', async () => {
   }
 });
 
+ipcMain.handle('get-version', () => app.getVersion());
+
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {
