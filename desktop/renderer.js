@@ -21,8 +21,8 @@ const newDevChatBtn = document.getElementById('newDevChatBtn');
 const devPlusBtn = document.getElementById('devPlusBtn');
 
 const btnRestart = document.getElementById('btnRestart');
-const btnOff = document.getElementById('btnOff');
-const btnOn = document.getElementById('btnOn');
+const botToggle = document.getElementById('botToggle');
+
 const clearLogsBtn = document.getElementById('clearLogsBtn');
 
 const wizardOverlay = document.getElementById('wizardOverlay');
@@ -156,7 +156,7 @@ function renderMessages() {
   const chat = getCurrentChat();
   messagesEl.innerHTML = '';
   if (chat.messages.length === 0) {
-    addMessage('Привет! Я готов ответить. Напиши сообщение.', false, true);
+    renderEmptyChat(messagesEl);
     return;
   }
   chat.messages.forEach(m => addMessage(m.text, m.isUser, true));
@@ -240,15 +240,21 @@ function setUIConnection(connected, ping, error) {
 }
 
 function updateControlButtons() {
-  if (appConnected) {
-    btnOn.style.display = 'none';
-    btnOff.style.display = 'inline-block';
-    btnRestart.style.display = 'inline-block';
+  btnRestart.style.display = appConnected ? 'inline-block' : 'none';
+  if (botToggle) botToggle.checked = appConnected;
+}
+
+function setBotState(on) {
+  if (on) {
+    appConnected = true;
+    addLog('info', 'Включение бота...');
+    updateConnection();
   } else {
-    btnOn.style.display = 'inline-block';
-    btnOff.style.display = 'none';
-    btnRestart.style.display = 'none';
+    appConnected = false;
+    setUIConnection(false, -1, 'Отключено вручную');
+    addLog('warn', 'Бот отключен в приложении');
   }
+  updateControlButtons();
 }
 
 async function updateConnection() {
@@ -486,7 +492,7 @@ function renderWizard() {
     };
     document.getElementById('wizShowUsers').onclick = async () => {
       const listEl = document.getElementById('usersList');
-      listEl.innerHTML = '<div style="color:#aaa;font-size:13px">Loading...</div>';
+      showUsersSkeleton(listEl);
       addLog('info', 'Запрос списка пользователей...', 'supabase');
       try {
         const res = await window.api.getUsers();
@@ -608,17 +614,9 @@ newDevChatBtn.addEventListener('click', () => {
   renderDevMessages();
 });
 
-btnOff.addEventListener('click', () => {
-  appConnected = false;
-  setUIConnection(false, -1, 'Отключено вручную');
-  addLog('warn', 'Бот отключен в приложении');
-});
 
-btnOn.addEventListener('click', () => {
-  appConnected = true;
-  addLog('info', 'Включение бота...');
-  updateConnection();
-});
+
+
 
 btnRestart.addEventListener('click', () => {
   addLog('info', 'Перезапуск подключения');
@@ -790,4 +788,39 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     document.querySelector('.nav-item[data-view="' + view + '"]')?.click();
   }
+});
+
+if (botToggle) {
+  botToggle.addEventListener('change', () => setBotState(botToggle.checked));
+}
+
+// ===== Helpers added in update =====
+function showUsersSkeleton(container) {
+  if (!container) return;
+  container.innerHTML = Array.from({ length: 3 }, () =>
+    '<div class="skeleton" style="height:44px;border-radius:8px;margin-bottom:6px"></div>'
+  ).join('');
+}
+
+// App version from main process
+if (window.api && window.api.getVersion) {
+  window.api.getVersion().then((v) => {
+    const el = document.getElementById('appVersion');
+    if (el) el.textContent = 'Zipply UI, версия ' + v;
+  }).catch(() => {});
+}
+
+// Ripple effect on button clicks
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn || btn.disabled) return;
+  const r = btn.getBoundingClientRect();
+  const dot = document.createElement('span');
+  dot.className = 'ripple';
+  dot.style.left = (e.clientX - r.left) + 'px';
+  dot.style.top = (e.clientY - r.top) + 'px';
+  btn.style.position = 'relative';
+  btn.style.overflow = 'hidden';
+  btn.appendChild(dot);
+  setTimeout(() => dot.remove(), 600);
 });
