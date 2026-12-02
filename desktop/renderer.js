@@ -207,7 +207,18 @@ function updateStatusCard(connected, ping) {
   }
 }
 
+
+let prevConnected = null;
+function notifyConnChange(connected) {
+  if (prevConnected === null) { prevConnected = connected; return; }
+  if (connected !== prevConnected) {
+    prevConnected = connected;
+    if (connected) showToast('Связь восстановлена', 'success', 3000);
+    else showToast('Нет связи с ботом', 'error', 5000);
+  }
+}
 function setUIConnection(connected, ping, error) {
+  notifyConnChange(connected);
   updateStatusCard(connected, ping);
   connectionOk = connected && appConnected;
   if (connectionOk) {
@@ -393,7 +404,7 @@ async function sendDevMessage(forcedText) {
       if (cmdMatch) {
         const cmd = cmdMatch[1].trim();
         reply = reply.replace(/COMMAND:\s*.+/i, '').trim();
-        if (confirm('Выполнить команду?\n' + cmd)) {
+        if (await askConfirm('Команда:\n' + cmd, 'Выполнить команду?')) {
           addLog('info', 'Выполняю: ' + cmd, 'dev');
           const execRes = await window.api.executeCommand(cmd);
           if (execRes.ok) {
@@ -711,21 +722,72 @@ function checkPin() {
 }
 setTimeout(checkPin, 100);
 
-function showUsersSkeleton(container) {
-  if (!container) return;
-  container.innerHTML = Array.from({ length: 3 }, () =>
-    '<div class="skeleton" style="height:44px;border-radius:8px;margin-bottom:6px"></div>'
-  ).join('');
-}
-
-// Bot toggle switch
-const botToggle = document.getElementById('botToggle');
-if (botToggle) {
-  botToggle.addEventListener('change', () => {
-    if (botToggle.checked) {
-      document.getElementById('btnOn')?.click();
-    } else {
-      document.getElementById('btnOff')?.click();
-    }
+function askConfirm(text, title = 'Подтвердите действие') {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('confirmOverlay');
+    if (!overlay) { resolve(confirm(text)); return; }
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmText').textContent = text;
+    overlay.style.display = 'flex';
+    const yes = document.getElementById('confirmYes');
+    const no = document.getElementById('confirmNo');
+    const done = (result) => {
+      overlay.style.display = 'none';
+      yes.onclick = null;
+      no.onclick = null;
+      resolve(result);
+    };
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
   });
 }
+
+function renderEmptyChat(container) {
+  if (!container || container.children.length > 0) return;
+  container.innerHTML = `<div class="empty-state">
+    <div class="empty-icon">💬</div>
+    <div class="empty-title">Чем помочь?</div>
+    <div class="empty-hints">
+      <button class="hint-chip" data-q="Какой пинг у бота?">Какой пинг у бота?</button>
+      <button class="hint-chip" data-q="Покажи последние ошибки">Покажи последние ошибки</button>
+    </div>
+  </div>`;
+  container.querySelectorAll('.hint-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.getElementById('chatInput').value = chip.dataset.q;
+      document.getElementById('sendBtn').click();
+    });
+  });
+}
+
+const pinOverlayEl = document.getElementById('pinOverlay');
+const pinInputEl = document.getElementById('pinInput');
+
+function lockApp() {
+  if (pinOverlayEl) {
+    pinOverlayEl.style.display = 'flex';
+    if (pinInputEl) { pinInputEl.value = ''; pinInputEl.focus(); }
+  }
+}
+
+document.getElementById('lockBtn')?.addEventListener('click', lockApp);
+
+const IDLE_MS = 10 * 60 * 1000;
+let idleTimer = null;
+function resetIdle() { clearTimeout(idleTimer); idleTimer = setTimeout(lockApp, IDLE_MS); }
+['mousemove', 'keydown', 'click'].forEach((ev) => document.addEventListener(ev, resetIdle));
+resetIdle();
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); lockApp(); }
+});
+
+const navKeys = { '1': 'chats', '2': 'devai', '3': 'logs', '4': 'settings' };
+document.addEventListener('keydown', (e) => {
+  if (!e.ctrlKey) return;
+  const view = navKeys[e.key];
+  if (view) {
+    e.preventDefault();
+    document.querySelector('.nav-item[data-view="' + view + '"]')?.click();
+  }
+});
