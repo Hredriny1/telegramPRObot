@@ -59,7 +59,7 @@
           <button id="newChatBtn" class="ghost-btn">+ Новый</button>
         </header>
         <div class="status-card" id="statusCard">
-          <div class="status-card-icon checking" id="statusCardIcon"><span class="spinner"></span></div>
+          <div class="status-card-icon" id="statusCardIcon">●</div>
           <div class="status-card-info">
             <div class="status-card-title" id="statusCardTitle">Проверка...</div>
             <div class="status-card-sub" id="statusCardSub"></div>
@@ -120,9 +120,13 @@
             <p id="settingsStatus">Проверка...</p>
             <p class="muted" id="settingsError"></p>
             <div class="control-buttons">
+          <label class="switch" title="Вкл/Выкл">
+            <input type="checkbox" id="botToggle">
+            <span class="slider"></span>
+          </label>
               <button id="btnRestart" class="btn-restart">Перезапуск</button>
-              <button id="btnOff" class="btn-off">Выключить</button>
-              <button id="btnOn" class="btn-on" style="display:none">Включить</button>
+              <button id="btnOff" style="display:none" class="btn-off">Выключить</button>
+              <button id="btnOn" style="display:none" class="btn-on" style="display:none">Включить</button>
             </div>
           </div>
           <div class="setting-card">
@@ -149,7 +153,7 @@
       <h2>Bots Setting</h2>
       <p id="pinHint">Введите PIN</p>
       <input type="password" id="pinInput" maxlength="6" placeholder="••••">
-      <button id="pinSubmit" class="btn-shine">Войти</button>
+      <button id="pinSubmit">Войти</button>
       <p id="pinError" class="muted"></p>
     </div>
   </div>
