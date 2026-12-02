@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  getVersion: () => ipcRenderer.invoke('get-version'),
   checkConnection: () => ipcRenderer.invoke('check-connection'),
   askAI: (message) => ipcRenderer.invoke('ask-ai', message),
   askDevAI: (message) => ipcRenderer.invoke('ask-dev-ai', message),
