@@ -398,7 +398,7 @@ async function sendDevMessage(forcedText) {
   addLog('info', `DEV AI: ${text.slice(0, 80)}`, 'dev');
   const loading = document.createElement('div');
   loading.className = 'msg ai';
-  loading.innerHTML = '<div class="avatar">DEV</div><div class="bubble">Анализирую...</div>';
+  loading.innerHTML = '<div class="avatar dev-avatar">DEV</div><div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>';
   devMessagesEl.appendChild(loading);
   devMessagesEl.scrollTop = devMessagesEl.scrollHeight;
   try {
@@ -824,3 +824,32 @@ document.addEventListener('click', (e) => {
   btn.appendChild(dot);
   setTimeout(() => dot.remove(), 600);
 });
+
+
+// ===== Dev AI: quick actions and live status =====
+document.querySelectorAll('#devChips .chip').forEach((chip) => {
+  chip.addEventListener('click', () => sendDevMessage(chip.dataset.q));
+});
+
+const devStatusChip = document.getElementById('devStatusChip');
+function syncDevStatus() {
+  if (!devStatusChip) return;
+  const sub = document.getElementById('statusSub');
+  const online = document.getElementById('iconCheck').style.display === 'block';
+  devStatusChip.className = 'dev-status ' + (online ? 'on' : 'off');
+  devStatusChip.textContent = (online ? 'Бот онлайн' : 'Нет связи') + (sub && sub.textContent ? ' · ' + sub.textContent : '');
+}
+syncDevStatus();
+setInterval(syncDevStatus, 2000);
+
+// Breadcrumb + version in sidebar footer
+document.querySelectorAll('.nav-item').forEach((item) => {
+  item.addEventListener('click', () => {
+    const crumb = document.getElementById('crumbTitle');
+    if (crumb) crumb.textContent = item.querySelector('span')?.textContent || '';
+  });
+});
+window.api.getVersion().then((v) => {
+  const rv = document.getElementById('railVersion');
+  if (rv) rv.textContent = v;
+}).catch(() => {});
