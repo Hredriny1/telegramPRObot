@@ -460,7 +460,7 @@ async def execute_site_command(cmd, bot):
         elif command == "ban":
             p = arg.split(maxsplit=2)
             if len(p) < 1 or not p[0]:
-                return "❌ ban (ID/username) (time) (reason)"
+                return "❌ ban (ID) (время) (причина)"
             target = p[0]
             ts = p[1] if len(p) > 1 else "forever"
             reason = p[2] if len(p) > 2 else "не указана"
@@ -473,14 +473,14 @@ async def execute_site_command(cmd, bot):
                         tid = uid
                         break
             if not tid:
-                return f"❌ Не найден {target}"
+                return "❌ ID не найден"
             ok = await api_add_ban(tid, target.lstrip("@"), ts, reason)
             return f"✅ Забанен {tid}" if ok else "❌ Ошибка"
 
         elif command == "unban":
             target = arg.strip().lstrip("@")
             if not target:
-                return "❌ unban (ID/username)"
+                return "❌ unban (ID)"
             tid = 0
             try:
                 tid = int(target)
@@ -509,7 +509,7 @@ async def execute_site_command(cmd, bot):
 
         elif command == "checkban":
             if not arg:
-                return "❌ checkban (ID/username)"
+                return "❌ checkban (ID)"
             t = arg.strip().lstrip("@")
             tid = None
             try:
@@ -1128,55 +1128,6 @@ async def insert_supabase(table, data):
 
 
 
-
-async def check_ban_supabase(user_id):
-    bans = await query_supabase("bans", "tg_id,expires_at", 100)
-    if not bans:
-        return None
-    for b in bans:
-        if b.get("tg_id") == user_id:
-            exp = b.get("expires_at")
-            if not exp or exp == "forever":
-                return b
-            try:
-                if datetime.fromisoformat(exp) > datetime.now(ZoneInfo("Europe/Moscow")):
-                    return b
-            except Exception:
-                return b
-    return None
-
-async def add_ban_supabase(user_id, username, time_str, reason):
-    now = datetime.now(ZoneInfo("Europe/Moscow"))
-    expires = None
-    if time_str == "forever":
-        expires = "forever"
-    elif time_str.endswith("m"):
-        expires = (now + timedelta(minutes=int(time_str[:-1]))).isoformat()
-    elif time_str.endswith("h"):
-        expires = (now + timedelta(hours=int(time_str[:-1]))).isoformat()
-    elif time_str.endswith("d"):
-        expires = (now + timedelta(days=int(time_str[:-1]))).isoformat()
-    return await insert_supabase("bans", {
-        "tg_id": user_id,
-        "username": username,
-        "reason": reason,
-        "expires_at": expires or "forever",
-        "banned_at": now.isoformat()
-    })
-
-async def remove_ban_supabase(user_id):
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return False
-    try:
-        async with aiohttp.ClientSession() as session:
-            url = f"{SUPABASE_URL}/rest/v1/bans?tg_id=eq.{user_id}"
-            headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
-            async with session.delete(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                return resp.status in (200, 204)
-    except Exception as e:
-        logger.error("Remove ban error: %s", e)
-        return False
-
 async def query_supabase(table, select="*", limit=50):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return []
@@ -1309,32 +1260,24 @@ async def main():
 
     @dp.message()
     async def on_pm(msg: Message):
-        # Check ban
-        ban = await check_ban_supabase(msg.from_user.id)
-        if ban:
-            return  # Ignore banned users
         # /start from anyone
         if msg.text and msg.text.lower().strip() in ("start", "/start"):
             try:
                 await bot.send_message(chat_id=msg.chat.id, text="Работает")
             except Exception as e:
                 logger.error("Start reply error: %s", e)
-            # Check if already exists
-            existing = await query_supabase("users_start", "tg_id", 1)
-            exists = any(u.get("tg_id") == msg.from_user.id for u in existing) if existing else False
-            if not exists:
-                now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
-                ok = await insert_supabase("users_start", {
-                    "tg_id": msg.from_user.id,
-                    "username": msg.from_user.username or "",
-                    "first_name": msg.from_user.first_name or "",
-                    "started_at": now
-                })
-                if not ok:
-                    try:
-                        await bot.send_message(OWNER_ID, f"❌ Ошибка записи users_start\nID: {msg.from_user.id}")
-                    except Exception:
-                        pass
+            now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
+            ok = await insert_supabase("users_start", {
+                "tg_id": msg.from_user.id,
+                "username": msg.from_user.username or "",
+                "first_name": msg.from_user.first_name or "",
+                "started_at": now
+            })
+            if not ok:
+                try:
+                    await bot.send_message(OWNER_ID, f"❌ Ошибка записи users_start\nID: {msg.from_user.id}")
+                except Exception:
+                    pass
             return
         # Owner pending
         if msg.chat.id == OWNER_ID and msg.text and OWNER_ID in PENDING_SEND:
