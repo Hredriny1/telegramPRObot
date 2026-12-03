@@ -286,7 +286,7 @@ function addMessage(text, isUser, skipSave = false) {
   div.className = `msg ${isUser ? 'user' : 'ai'}`;
   div.innerHTML = isUser
     ? `<div class="bubble">${escapeHtml(text)}</div><div class="avatar">You</div>`
-    : `<div class="avatar">AI</div><div class="bubble">${formatMessage(text)}</div>`;
+    : `<div class="avatar">AI</div><div class="bubble">${escapeHtml(text)}</div>`;
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   if (!skipSave) {
@@ -304,7 +304,7 @@ function addDevMessage(text, isUser, skipSave = false) {
   div.className = `msg ${isUser ? 'user' : 'ai'}`;
   div.innerHTML = isUser
     ? `<div class="bubble">${escapeHtml(text)}</div><div class="avatar">You</div>`
-    : `<div class="avatar">DEV</div><div class="bubble">${formatMessage(text)}</div>`;
+    : `<div class="avatar">DEV</div><div class="bubble">${escapeHtml(text)}</div>`;
   devMessagesEl.appendChild(div);
   devMessagesEl.scrollTop = devMessagesEl.scrollHeight;
   if (!skipSave) {
@@ -317,22 +317,6 @@ function addDevMessage(text, isUser, skipSave = false) {
   }
 }
 
-
-function formatMessage(text) {
-  if (!text) return '';
-  let html = escapeHtml(text);
-  // Convert markdown-like lists to clean format
-  html = html.replace(/^\s*-\s*/gm, '• ');
-  // Remove excessive newlines
-  html = html.replace(/\n{3,}/g, '\n\n');
-  // Bold text between **
-  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  // Code between backticks
-  html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-  // Convert newlines to breaks
-  html = html.replace(/\n/g, '<br>');
-  return html;
-}
 function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -947,13 +931,13 @@ window.api.getVersion().then((v) => {
       bubble.textContent = '';
       bubble.appendChild(buildRich(raw));
       const copy = document.createElement('button');
-      copy.className = 'msg-copy';
-      copy.title = 'Копировать ответ';
-      copy.textContent = 'Копировать';
+      copy.className = 'msg-copy-side';
+      copy.title = 'Копировать';
+      copy.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
       copy.addEventListener('click', () => {
-        navigator.clipboard.writeText(raw).then(() => toastSafe('Ответ скопирован'));
+        navigator.clipboard.writeText(raw).then(() => toastSafe('Скопировано'));
       });
-      bubble.appendChild(copy);
+      msg.appendChild(copy);
     };
     new MutationObserver((muts) => {
       muts.forEach((m) => m.addedNodes.forEach(enhance));
