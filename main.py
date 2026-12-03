@@ -480,15 +480,7 @@ async def execute_site_command(cmd, bot):
                         mobile = "True" if data.get("mobile") else "False"
                         proxy = "True" if data.get("proxy") else "False"
                         hosting = "True" if data.get("hosting") else "False"
-                        return f"""WHOIS: {ip}
-IP: {ip}
-Страна: {country} ({code})
-Город: {city}
-Координаты: {lat}, {lon}
-Провайдер (ISP): {isp}
-Мобильная сеть: {mobile}
-Прокси/VPN: {proxy}
-Хостинг: {hosting}"""
+                        return f"WHOIS: {ip}\nIP: {ip}\nСтрана: {country} ({code})\nГород: {city}\nКоординаты: {lat}, {lon}\nПровайдер (ISP): {isp}\nМобильная сеть: {mobile}\nПрокси/VPN: {proxy}\nХостинг: {hosting}"
             except Exception as e:
                 return f"❌ Ошибка: {e}"
         elif command == "ban":
