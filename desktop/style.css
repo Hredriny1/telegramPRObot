@@ -332,3 +332,15 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(124,108,25
 .empty-hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
 .hint-chip { height: auto; padding: 10px 16px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); color: var(--text); font-weight: 400; box-shadow: none; }
 .hint-chip:hover:not(:disabled) { border-color: var(--accent); box-shadow: none; }
+
+/* Cleaner message formatting */
+.bubble strong { font-weight: 600; color: var(--text); }
+.bubble .inline-code { 
+  font-family: Consolas, monospace; 
+  font-size: 12px; 
+  background: rgba(45,212,191,0.1); 
+  color: #99f6e4; 
+  padding: 2px 6px; 
+  border-radius: 4px; 
+}
+.bubble br + br { display: none; }
