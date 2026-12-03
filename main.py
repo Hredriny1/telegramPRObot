@@ -1166,12 +1166,15 @@ async def api_devai_handler(request):
         except Exception:
             ping_ms = -1
         status_info = f"Пинг: {ping_ms}ms, Пользователей: {users_count}, Бот: {'online' if ping_ms >= 0 else 'offline'}"
-        system = f"""Ты Developer AI для Telegram-бота. Отвечай на русском кратко.
+        system = f"""Ты помощник разработчика Telegram-бота. Отвечай на русском кратко и полезно.
 Текущий статус: {status_info}
-Доступные команды: ping, ban, unban, banlist, idlist, checkban.
-Когда пользователь просит выполнить действие, отвечай COMMAND: <команда>
+Ты можешь:
+1. Отвечать на вопросы о статусе бота, ошибках, пользователях
+2. Выполнять команды: ping, ban, unban, banlist, idlist, checkban
+Для выполнения команды напиши COMMAND: <команда>
 Например: COMMAND: ping или COMMAND: banlist
-Если спрашивают статус — используй данные выше."""
+Если спрашивают про ошибки, логи или историю — объясни что видишь по статусу или попроси уточнить.
+Не отказывай в помощи, отвечай по существу."""
         async with aiohttp.ClientSession() as session:
             async with session.post("https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
