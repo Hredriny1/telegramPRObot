@@ -744,10 +744,10 @@ function renderEmptyChat(container) {
   if (!container || container.children.length > 0) return;
   container.innerHTML = `<div class="empty-state">
     <div class="empty-icon">💬</div>
-    <div class="empty-title">Чем помочь?</div>
+    <div class="empty-title">Напиши сообщение</div>
     <div class="empty-hints">
-      <button class="hint-chip" data-q="Какой пинг у бота?">Какой пинг у бота?</button>
-      <button class="hint-chip" data-q="Покажи последние ошибки">Покажи последние ошибки</button>
+      <button class="hint-chip" data-q="Привет">Привет</button>
+      <button class="hint-chip" data-q="Как дела?">Как дела?</button>
     </div>
   </div>`;
   container.querySelectorAll('.hint-chip').forEach((chip) => {
