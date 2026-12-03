@@ -618,17 +618,25 @@ newDevChatBtn.addEventListener('click', () => {
 
 
 
-btnRestart.addEventListener('click', async () => {
-  addLog('info', 'Перезапуск...', 'bot');
-  btnRestart.disabled = true;
-  btnRestart.textContent = 'Перезапуск...';
-  await updateConnection();
-  setTimeout(() => {
+if (btnRestart) {
+  btnRestart.addEventListener('click', async () => {
+    addLog('info', 'Перезапуск бота...', 'bot');
+    btnRestart.disabled = true;
+    btnRestart.textContent = '...';
+    try {
+      // Pause then resume
+      await window.api.executeCommand('pause');
+      await new Promise(r => setTimeout(r, 500));
+      await window.api.executeCommand('resume');
+      await updateConnection();
+      addLog('ok', 'Бот перезапущен', 'bot');
+    } catch (e) {
+      addLog('error', 'Ошибка перезапуска: ' + e.message, 'bot');
+    }
     btnRestart.disabled = false;
     btnRestart.textContent = 'Перезапуск';
-    addLog('ok', 'Перезапуск завершён', 'bot');
-  }, 1500);
-});
+  });
+}
 
 clearLogsBtn.addEventListener('click', () => {
   logs = [];
