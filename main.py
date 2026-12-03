@@ -1127,6 +1127,26 @@ async def insert_supabase(table, data):
         return False
 
 
+
+async def query_supabase(table, select="*", limit=50):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return []
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{SUPABASE_URL}/rest/v1/{table}?select={select}&limit={limit}"
+            headers = {
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+            }
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status == 200:
+                    return await resp.json()
+                logger.error("Supabase query error %s", resp.status)
+                return []
+    except Exception as e:
+        logger.error("Supabase query exception: %s", e)
+        return []
+
 async def api_devai_handler(request):
     try:
         data = await request.json()
@@ -1136,10 +1156,22 @@ async def api_devai_handler(request):
         api_key = GROQ_API_KEY2 or GROQ_API_KEY
         if not api_key:
             return aiohttp_web.json_response({"error": "GROQ_API_KEY не настроен"}, status=500)
-        system = """Ты Developer AI для Telegram-бота. Отвечай на русском кратко.
+        # Get real status data
+        users = await query_supabase("users_start", "tg_id", 1000)
+        users_count = len(users) if users else 0
+        try:
+            start = time.time()
+            await bot.get_me()
+            ping_ms = int((time.time() - start) * 1000)
+        except Exception:
+            ping_ms = -1
+        status_info = f"Пинг: {ping_ms}ms, Пользователей: {users_count}, Бот: {'online' if ping_ms >= 0 else 'offline'}"
+        system = f"""Ты Developer AI для Telegram-бота. Отвечай на русском кратко.
+Текущий статус: {status_info}
 Доступные команды: ping, ban, unban, banlist, idlist, checkban.
 Когда пользователь просит выполнить действие, отвечай COMMAND: <команда>
-Например: COMMAND: ping или COMMAND: banlist"""
+Например: COMMAND: ping или COMMAND: banlist
+Если спрашивают статус — используй данные выше."""
         async with aiohttp.ClientSession() as session:
             async with session.post("https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -1157,6 +1189,11 @@ async def api_devai_handler(request):
         logger.error("devai error: %s", e)
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
+
+async def api_users_handler(request):
+    users = await query_supabase("users_start", "tg_id,username,first_name,started_at", 100)
+    return aiohttp_web.json_response({"users": users})
+
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
 
@@ -1170,6 +1207,7 @@ async def start_http_api():
     app.router.add_post("/webhook/api/resume", api_resume_handler)
     app.router.add_post("/webhook/api/maintenance", api_maintenance_handler)
     app.router.add_post("/webhook/api/devai", api_devai_handler)
+    app.router.add_post("/webhook/api/users", api_users_handler)
     app.router.add_get("/webhook", api_root_handler)
     app.router.add_post("/webhook", api_root_handler)
 
