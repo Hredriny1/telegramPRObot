@@ -618,9 +618,16 @@ newDevChatBtn.addEventListener('click', () => {
 
 
 
-btnRestart.addEventListener('click', () => {
-  addLog('info', 'Перезапуск подключения');
-  updateConnection();
+btnRestart.addEventListener('click', async () => {
+  addLog('info', 'Перезапуск...', 'bot');
+  btnRestart.disabled = true;
+  btnRestart.textContent = 'Перезапуск...';
+  await updateConnection();
+  setTimeout(() => {
+    btnRestart.disabled = false;
+    btnRestart.textContent = 'Перезапуск';
+    addLog('ok', 'Перезапуск завершён', 'bot');
+  }, 1500);
 });
 
 clearLogsBtn.addEventListener('click', () => {
@@ -673,18 +680,16 @@ if (consoleInputEl) {
     const cmd = consoleInputEl.value.trim();
     if (!cmd) return;
     consoleInputEl.value = '';
-    addLog('info', '$ ' + cmd, 'bot');
-    addLog('info', 'Выполняю...', 'bot');
+    addLog('info', '> ' + cmd, 'bot');
     try {
       const res = await window.api.executeCommand(cmd);
       if (res && res.ok) {
-        const result = String(res.result || 'ok').split('\n').join(' | ');
-        addLog('ok', result, 'bot');
+        addLog('ok', String(res.result || 'ok'), 'bot');
       } else {
-        addLog('error', String(res?.error || 'Ошибка'), 'bot');
+        addLog('error', String(res?.error || 'error'), 'bot');
       }
     } catch (err) {
-      addLog('error', 'Ошибка: ' + (err.message || 'unknown'), 'bot');
+      addLog('error', err.message || 'error', 'bot');
     }
   });
 }
