@@ -457,6 +457,40 @@ async def execute_site_command(cmd, bot):
             status = "online" if api_ping >= 0 else "offline"
             return f"API: {api_ping}ms\nTCP: {tcp_ping}ms\nStatus: {status}\nUser: {bot_username}"
 
+
+        elif command == "whois":
+            ip = arg.strip()
+            if not ip:
+                return "❌ whois (IP)"
+            try:
+                async with aiohttp.ClientSession() as session:
+                    url = f"http://ip-api.com/json/{ip}?fields=status,message,country,countryCode,city,lat,lon,isp,mobile,proxy,hosting"
+                    async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                        if resp.status != 200:
+                            return "❌ Ошибка запроса"
+                        data = await resp.json()
+                        if data.get("status") != "success":
+                            return f"❌ {data.get('message', 'IP не найден')}"
+                        country = data.get("country", "?")
+                        code = data.get("countryCode", "?")
+                        city = data.get("city", "?")
+                        lat = data.get("lat", 0)
+                        lon = data.get("lon", 0)
+                        isp = data.get("isp", "?")
+                        mobile = "True" if data.get("mobile") else "False"
+                        proxy = "True" if data.get("proxy") else "False"
+                        hosting = "True" if data.get("hosting") else "False"
+                        return f"""WHOIS: {ip}
+IP: {ip}
+Страна: {country} ({code})
+Город: {city}
+Координаты: {lat}, {lon}
+Провайдер (ISP): {isp}
+Мобильная сеть: {mobile}
+Прокси/VPN: {proxy}
+Хостинг: {hosting}"""
+            except Exception as e:
+                return f"❌ Ошибка: {e}"
         elif command == "ban":
             p = arg.split(maxsplit=2)
             if len(p) < 1 or not p[0]:
