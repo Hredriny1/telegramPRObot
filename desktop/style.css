@@ -37,7 +37,7 @@ body {
 .b1 { width: 520px; height: 520px; background: #4c1d95; top: -160px; left: -120px; }
 .b2 { width: 480px; height: 480px; background: #0f766e; bottom: -180px; right: -120px; }
 
-.legacy-hidden { display: none !important; }
+.legacy-hidden { display: none; }
 
 .float-status {
   position: fixed; top: 18px; left: 18px; z-index: 50;
@@ -356,3 +356,28 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(124,108,25
 .msg:hover .msg-copy-side { opacity: 1; }
 .msg-copy-side:hover { color: var(--dev); border-color: var(--dev); }
 .msg-copy { display: none; }
+
+/* ===== Fixes from review ===== */
+.status-card-info { flex: 1; min-width: 0; }
+.status-text { min-width: 0; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+
+.ghost-btn { height: 40px; }
+
+@media (max-width: 1040px) {
+  .dev-layout { flex-direction: column; }
+  .dev-strip { width: 100%; max-height: 260px; }
+  .chips { flex-direction: row; flex-wrap: wrap; }
+  .chip:hover:not(:disabled) { transform: none; }
+}
+
+button:focus-visible, .dock-item:focus-visible, .chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+.toast-container { bottom: auto; top: 70px; right: 24px; }
