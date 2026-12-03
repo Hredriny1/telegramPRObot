@@ -37,6 +37,7 @@ SITE_API_URL = os.getenv("SITE_API_URL", "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_API_KEY2 = os.getenv("GROQ_API_KEY2", "").strip()
 GROQ_MODEL = "openai/gpt-oss-120b"
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
@@ -1125,6 +1126,37 @@ async def insert_supabase(table, data):
         logger.error("Supabase insert exception: %s", e)
         return False
 
+
+async def api_devai_handler(request):
+    try:
+        data = await request.json()
+        message = data.get("message", "").strip()
+        if not message:
+            return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
+        api_key = GROQ_API_KEY2 or GROQ_API_KEY
+        if not api_key:
+            return aiohttp_web.json_response({"error": "GROQ_API_KEY не настроен"}, status=500)
+        system = """Ты Developer AI для Telegram-бота. Отвечай на русском кратко.
+Доступные команды: ping, ban, unban, banlist, idlist, checkban.
+Когда пользователь просит выполнить действие, отвечай COMMAND: <команда>
+Например: COMMAND: ping или COMMAND: banlist"""
+        async with aiohttp.ClientSession() as session:
+            async with session.post("https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": GROQ_MODEL, "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": message}
+                ], "max_tokens": 600},
+                timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                if resp.status == 200:
+                    result = await resp.json()
+                    return aiohttp_web.json_response({"result": result["choices"][0]["message"]["content"]})
+                body = await resp.text()
+                return aiohttp_web.json_response({"error": f"Groq {resp.status}: {body[:200]}"}, status=500)
+    except Exception as e:
+        logger.error("devai error: %s", e)
+        return aiohttp_web.json_response({"error": str(e)}, status=500)
+
 async def api_root_handler(request):
     return aiohttp_web.json_response({"status": "ok", "service": "RedSave API"})
 
@@ -1137,6 +1169,7 @@ async def start_http_api():
     app.router.add_post("/webhook/api/pause", api_pause_handler)
     app.router.add_post("/webhook/api/resume", api_resume_handler)
     app.router.add_post("/webhook/api/maintenance", api_maintenance_handler)
+    app.router.add_post("/webhook/api/devai", api_devai_handler)
     app.router.add_get("/webhook", api_root_handler)
     app.router.add_post("/webhook", api_root_handler)
 
