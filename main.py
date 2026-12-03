@@ -1147,6 +1147,50 @@ async def query_supabase(table, select="*", limit=50):
         logger.error("Supabase query exception: %s", e)
         return []
 
+
+async def add_ban_supabase(user_id, username, time_str, reason):
+    from datetime import timedelta
+    now = datetime.now(ZoneInfo("Europe/Moscow"))
+    expires = "forever"
+    try:
+        if time_str.endswith("m"):
+            expires = (now + timedelta(minutes=int(time_str[:-1]))).isoformat()
+        elif time_str.endswith("h"):
+            expires = (now + timedelta(hours=int(time_str[:-1]))).isoformat()
+        elif time_str.endswith("d"):
+            expires = (now + timedelta(days=int(time_str[:-1]))).isoformat()
+    except Exception:
+        pass
+    return await insert_supabase("bans", {
+        "tg_id": user_id,
+        "username": username,
+        "reason": reason,
+        "expires_at": expires,
+        "banned_at": now.isoformat()
+    })
+
+async def remove_ban_supabase(user_id):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return False
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"{SUPABASE_URL}/rest/v1/bans?tg_id=eq.{user_id}"
+            headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
+            async with session.delete(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                return resp.status in (200, 204)
+    except Exception as e:
+        logger.error("Remove ban error: %s", e)
+        return False
+
+async def check_ban_supabase(user_id):
+    bans = await query_supabase("bans", "tg_id,expires_at", 100)
+    if not bans:
+        return None
+    for b in bans:
+        if b.get("tg_id") == user_id:
+            return b
+    return None
+
 async def api_devai_handler(request):
     try:
         data = await request.json()
