@@ -673,16 +673,18 @@ if (consoleInputEl) {
     const cmd = consoleInputEl.value.trim();
     if (!cmd) return;
     consoleInputEl.value = '';
-    addLog('info', '> ' + cmd, 'bot');
+    addLog('info', '$ ' + cmd, 'bot');
+    addLog('info', 'Выполняю...', 'bot');
     try {
       const res = await window.api.executeCommand(cmd);
       if (res && res.ok) {
-        addLog('ok', String(res.result || 'ok'), 'bot');
+        const result = String(res.result || 'ok').split('\n').join(' | ');
+        addLog('ok', result, 'bot');
       } else {
-        addLog('error', String(res?.error || 'error'), 'bot');
+        addLog('error', String(res?.error || 'Ошибка'), 'bot');
       }
     } catch (err) {
-      addLog('error', err.message || 'error', 'bot');
+      addLog('error', 'Ошибка: ' + (err.message || 'unknown'), 'bot');
     }
   });
 }
