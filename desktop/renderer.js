@@ -1,9 +1,3 @@
-if (!window.api) {
-  document.getElementById('statusTitle').textContent = 'Ошибка';
-  document.getElementById('statusSub').textContent = 'preload.js не загрузился';
-  throw new Error('window.api отсутствует');
-}
-
 const statusIcon = document.getElementById('statusIcon');
 const iconCheck = document.getElementById('iconCheck');
 const iconCross = document.getElementById('iconCross');
@@ -95,6 +89,7 @@ function loadLogs() {
 }
 
 let currentLogFilter = "all";
+const LOG_ICONS = { ok: '✔', error: '✖', warn: '⚠', info: 'ℹ' };
 function renderLogs() {
   const filtered = currentLogFilter === "all" ? logs : logs.filter(l => l.category === currentLogFilter);
   if (!filtered.length) {
@@ -102,8 +97,9 @@ function renderLogs() {
     return;
   }
   logsContent.innerHTML = filtered.map(l => {
-    const cnt = l.count > 1 ? ` <span class="log-count">(${l.count})</span>` : "";
-    return `<div class="log-line log-${l.level}"><span class="log-time">${l.time}</span> <span class="log-level">${l.level.toUpperCase()}</span> ${escapeHtml(l.message)}${cnt}</div>`;
+    const cnt = l.count > 1 ? ` <span class="log-count">×${l.count}</span>` : "";
+    const icon = LOG_ICONS[l.level] || '·';
+    return `<div class="log-line log-${l.level}"><span class="log-icon">${icon}</span><span class="log-time">${l.time}</span> ${escapeHtml(l.message)}${cnt}</div>`;
   }).join('');
 }
 
