@@ -327,17 +327,8 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-
-let lastSend = 0;
-function canSend() {
-  const now = Date.now();
-  if (now - lastSend < 1000) return false;
-  lastSend = now;
-  return true;
-}
 async function sendMessage() {
-  if (!canSend()) return;
-  const text = chatInput.value.trim().replace(/[\x00-\x1F]/g, "").slice(0, 2000);
+  const text = chatInput.value.trim();
   if (!text) return;
   if (!appConnected || !connectionOk) {
     addMessage('Бот отключен. Включи в Settings.', false);
@@ -688,6 +679,39 @@ document.querySelectorAll(".console-tab").forEach(tab => {
     renderLogs();
   });
 });
+
+
+// Hotkeys
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key >= '1' && e.key <= '4') {
+    e.preventDefault();
+    const views = ['chats', 'devai', 'logs', 'settings'];
+    document.querySelector(`[data-view="${views[parseInt(e.key) - 1]}"]`)?.click();
+  }
+  if (e.key === 'Escape') {
+    document.getElementById('wizardOverlay').style.display = 'none';
+    document.getElementById('confirmOverlay').style.display = 'none';
+  }
+});
+
+// Command history
+const cmdHistory = [];
+let cmdIndex = -1;
+const consoleInput = document.getElementById('consoleInput');
+if (consoleInput) {
+  consoleInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowUp' && cmdHistory.length) {
+      cmdIndex = Math.min(cmdIndex + 1, cmdHistory.length - 1);
+      consoleInput.value = cmdHistory[cmdHistory.length - 1 - cmdIndex];
+      e.preventDefault();
+    }
+    if (e.key === 'ArrowDown' && cmdIndex >= 0) {
+      cmdIndex = Math.max(cmdIndex - 1, -1);
+      consoleInput.value = cmdIndex >= 0 ? cmdHistory[cmdHistory.length - 1 - cmdIndex] : '';
+      e.preventDefault();
+    }
+  });
+}
 
 // Console command input
 const consoleInputEl = document.getElementById('consoleInput');
