@@ -182,3 +182,14 @@ button:focus-visible, .nav-item:focus-visible, .chip:focus-visible {
 .log-error { border-left-color: var(--red); }
 .log-warn { border-left-color: var(--yellow); }
 .log-count { color: var(--muted); font-size: 11px; }
+
+/* Source colors */
+.log-src { font-size: 10px; margin-right: 6px; font-weight: 600; }
+
+/* Faster animations */
+.view { animation: none; }
+.msg { animation: none; }
+
+/* Focus mode */
+body.focus-mode .sidebar { width: 0; padding: 0; overflow: hidden; }
+body.focus-mode .topbar { display: none; }
