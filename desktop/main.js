@@ -68,9 +68,6 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
-mainWindow.webContents.on('will-navigate', (e) => e.preventDefault());
-mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
@@ -151,6 +148,12 @@ ipcMain.handle('get-users', async () => {
 
 ipcMain.handle('get-version', () => app.getVersion());
 
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
+app.on('second-instance', () => {
+  if (mainWindow) { mainWindow.focus(); }
+});
 app.whenReady().then(createWindow);
 
 app.on('window-all-closed', () => {
