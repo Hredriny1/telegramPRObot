@@ -167,3 +167,18 @@ button:focus-visible, .nav-item:focus-visible, .chip:focus-visible {
 .sidebar.collapsed:hover .dev-badge,
 .sidebar.collapsed:hover .bot-toggle span,
 .sidebar.collapsed:hover .ver { display: block; }
+
+/* Console visuals */
+.log-line { display: flex; gap: 8px; padding: 3px 0; animation: logIn 0.15s ease; }
+@keyframes logIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+.log-icon { width: 16px; text-align: center; flex-shrink: 0; }
+.log-ok .log-icon { color: var(--green); }
+.log-error .log-icon { color: var(--red); }
+.log-warn .log-icon { color: var(--yellow); }
+.log-info .log-icon { color: var(--blue); }
+.log-time { color: var(--muted); font-size: 11px; min-width: 70px; }
+.log-line { border-left: 2px solid transparent; padding-left: 8px; }
+.log-ok { border-left-color: var(--green); }
+.log-error { border-left-color: var(--red); }
+.log-warn { border-left-color: var(--yellow); }
+.log-count { color: var(--muted); font-size: 11px; }
