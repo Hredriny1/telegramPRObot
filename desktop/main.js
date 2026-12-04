@@ -122,7 +122,12 @@ ipcMain.handle('ask-dev-ai', async (event, message) => {
   }
 });
 
+const ALLOWED_COMMANDS = ['ping', 'ban', 'unban', 'banlist', 'idlist', 'checkban', 'pause', 'resume', 'whois'];
 ipcMain.handle('execute-command', async (event, command) => {
+  const cmd = String(command || '').trim().toLowerCase().split(/\s+/)[0];
+  if (!ALLOWED_COMMANDS.includes(cmd)) {
+    return { ok: false, error: 'Команда не разрешена' };
+  }
   try {
     const res = await railwayRequest('/webhook/api/command', { command });
     if (res.status === 200 && res.data && res.data.result) {
