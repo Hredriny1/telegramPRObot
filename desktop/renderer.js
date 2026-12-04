@@ -1,3 +1,9 @@
+if (!window.api) {
+  document.getElementById('statusTitle').textContent = 'Ошибка';
+  document.getElementById('statusSub').textContent = 'preload.js не загрузился';
+  throw new Error('window.api отсутствует');
+}
+
 const statusIcon = document.getElementById('statusIcon');
 const iconCheck = document.getElementById('iconCheck');
 const iconCross = document.getElementById('iconCross');
