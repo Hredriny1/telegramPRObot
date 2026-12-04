@@ -260,6 +260,11 @@ function setBotState(on) {
 }
 
 async function updateConnection() {
+  console.log('updateConnection called, api:', !!window.api);
+  if (!window.api) {
+    setUIConnection(false, -1, 'preload не загружен');
+    return;
+  }
   if (threatMode) { setUIConnection(false, -1, 'Null error'); return; }
   if (!appConnected) {
     setUIConnection(false, -1, 'Приложение отключено');
@@ -267,6 +272,7 @@ async function updateConnection() {
   }
   try {
     const res = await window.api.checkConnection();
+    console.log('checkConnection result:', res);
     setUIConnection(res.connected, res.ping, res.error);
     const state = res.connected ? 'ok' : 'error';
     if (state !== lastConnState) {
