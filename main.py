@@ -421,6 +421,47 @@ async def command_poll_task(bot):
             logger.error("❌ command_poll: %s", e)
         await asyncio.sleep(30)
 
+
+IP_API_FIELDS = "status,message,country,countryCode,city,lat,lon,isp,mobile,proxy,hosting"
+
+async def lookup_ip_info(target):
+    target = (target or "").strip()
+    if not target:
+        return "❌ whois <IP или домен>"
+    try:
+        import ipaddress
+        ipaddress.ip_address(target)
+        ip = target
+    except ValueError:
+        try:
+            infos = await asyncio.get_running_loop().getaddrinfo(target, None)
+            ip = infos[0][4][0]
+        except Exception:
+            return f"❌ Домен не найден: {target}"
+    try:
+        async with aiohttp.ClientSession() as session:
+            url = f"http://ip-api.com/json/{ip}?fields={IP_API_FIELDS}"
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status != 200:
+                    return f"❌ HTTP {resp.status}"
+                data = await resp.json(content_type=None)
+    except Exception as e:
+        return f"❌ Ошибка: {e}"
+    if data.get("status") != "success":
+        return f"❌ {data.get('message', 'IP не найден')}"
+    yn = lambda v: "True" if v else "False"
+    return (
+        f"WHOIS: {target}\n"
+        f"IP: {ip}\n"
+        f"Страна: {data.get('country', '?')} ({data.get('countryCode', '?')})\n"
+        f"Город: {data.get('city', '?')}\n"
+        f"Координаты: {data.get('lat', 0)}, {data.get('lon', 0)}\n"
+        f"Провайдер: {data.get('isp', '?')}\n"
+        f"Мобильная: {yn(data.get('mobile'))}\n"
+        f"Прокси/VPN: {yn(data.get('proxy'))}\n"
+        f"Хостинг: {yn(data.get('hosting'))}"
+    )
+
 async def execute_site_command(cmd, bot):
     cmd = cmd.strip()
     if not cmd:
@@ -459,30 +500,7 @@ async def execute_site_command(cmd, bot):
 
 
         elif command == "whois":
-            ip = arg.strip()
-            if not ip:
-                return "❌ whois (IP)"
-            try:
-                async with aiohttp.ClientSession() as session:
-                    url = f"http://ip-api.com/json/{ip}?fields=status,message,country,countryCode,city,lat,lon,isp,mobile,proxy,hosting"
-                    async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                        if resp.status != 200:
-                            return "❌ Ошибка запроса"
-                        data = await resp.json()
-                        if data.get("status") != "success":
-                            return f"❌ {data.get('message', 'IP не найден')}"
-                        country = data.get("country", "?")
-                        code = data.get("countryCode", "?")
-                        city = data.get("city", "?")
-                        lat = data.get("lat", 0)
-                        lon = data.get("lon", 0)
-                        isp = data.get("isp", "?")
-                        mobile = "True" if data.get("mobile") else "False"
-                        proxy = "True" if data.get("proxy") else "False"
-                        hosting = "True" if data.get("hosting") else "False"
-                        return f"WHOIS: {ip}\nIP: {ip}\nСтрана: {country} ({code})\nГород: {city}\nКоординаты: {lat}, {lon}\nПровайдер (ISP): {isp}\nМобильная сеть: {mobile}\nПрокси/VPN: {proxy}\nХостинг: {hosting}"
-            except Exception as e:
-                return f"❌ Ошибка: {e}"
+            return await lookup_ip_info(arg)
         elif command == "ban":
             p = arg.split(maxsplit=2)
             if len(p) < 1 or not p[0]:
@@ -640,6 +658,11 @@ async def execute_site_command(cmd, bot):
 # ОСНОВНАЯ ЛОГИКА
 # ============================================================
 
+
+async def cmd_whois(message, bot, bc_id, reply_chat_id, to_dm, arg):
+    result = await lookup_ip_info(arg)
+    await send_reply(bot, reply_chat_id, result, bc_id, to_dm, parse_mode=None)
+
 async def handle_business_message(message, bot):
     if message.from_user is None:
         return
@@ -747,6 +770,8 @@ async def handle_business_message(message, bot):
         await cmd_antimat(message, bot, bc_id, reply_chat_id, to_dm, arg)
     elif cmd == ".id":
         await cmd_id(message, bot, bc_id, reply_chat_id, to_dm)
+    elif cmd == ".whois":
+        await cmd_whois(message, bot, bc_id, reply_chat_id, to_dm, arg)
     elif cmd == ".business":
         await cmd_business(message, bot, bc_id, reply_chat_id, to_dm)
     elif cmd == ".data":
