@@ -90,6 +90,7 @@ function loadLogs() {
 
 let currentLogFilter = "all";
 const LOG_ICONS = { ok: '✔', error: '✖', warn: '⚠', info: 'ℹ' };
+const SOURCE_COLORS = { ai: '#a78bfa', dev: '#2dd4bf', bot: '#60a5fa', host: '#f59e0b', supabase: '#34d399' };
 function renderLogs() {
   const filtered = currentLogFilter === "all" ? logs : logs.filter(l => l.category === currentLogFilter);
   if (!filtered.length) {
@@ -99,7 +100,8 @@ function renderLogs() {
   logsContent.innerHTML = filtered.map(l => {
     const cnt = l.count > 1 ? ` <span class="log-count">×${l.count}</span>` : "";
     const icon = LOG_ICONS[l.level] || '·';
-    return `<div class="log-line log-${l.level}"><span class="log-icon">${icon}</span><span class="log-time">${l.time}</span> ${escapeHtml(l.message)}${cnt}</div>`;
+    const src = SOURCE_COLORS[l.category] || '#888';
+    return `<div class="log-line log-${l.level}" style="border-left-color:${src}"><span class="log-icon">${icon}</span><span class="log-time">${l.time}</span><span class="log-src" style="color:${src}">[${l.category}]</span> ${escapeHtml(l.message)}${cnt}</div>`;
   }).join('');
 }
 
@@ -672,7 +674,8 @@ document.querySelectorAll('.nav-item').forEach(item => {
 
 loadLogs();
 renderMessages();
-updateConnection();
+// Delayed connection check for faster startup
+setTimeout(() => updateConnection(), 100);
 setInterval(() => { if (!threatMode) updateConnection(); }, 20000);
 
 document.querySelectorAll(".console-tab").forEach(tab => {
