@@ -327,8 +327,17 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+
+let lastSend = 0;
+function canSend() {
+  const now = Date.now();
+  if (now - lastSend < 1000) return false;
+  lastSend = now;
+  return true;
+}
 async function sendMessage() {
-  const text = chatInput.value.trim();
+  if (!canSend()) return;
+  const text = chatInput.value.trim().replace(/[\x00-\x1F]/g, "").slice(0, 2000);
   if (!text) return;
   if (!appConnected || !connectionOk) {
     addMessage('Бот отключен. Включи в Settings.', false);
