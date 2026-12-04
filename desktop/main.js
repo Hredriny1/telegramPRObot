@@ -15,7 +15,6 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
       port: 443,
       path: endpoint,
       method: 'POST',
-      rejectUnauthorized: false,
       headers: {
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(data),
