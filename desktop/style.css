@@ -132,3 +132,38 @@ button:disabled { opacity: 0.5; }
 .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,0.4); animation: ripple 0.6s ease-out; }
 @keyframes ripple { to { transform: scale(30); opacity: 0; } }
 .inline-code { font-family: monospace; font-size: 12px; background: rgba(45,212,191,0.1); color: #99f6e4; padding: 1px 5px; border-radius: 4px; }
+
+/* Animated status */
+.status-card-icon.online::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--green); opacity: 0; animation: pulse 2s ease-out infinite;
+}
+@keyframes pulse { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+.status-card-icon { position: relative; }
+
+/* Ping colors */
+.ping-good { color: var(--green); }
+.ping-ok { color: var(--yellow); }
+.ping-bad { color: var(--red); }
+
+/* Focus rings */
+button:focus-visible, .nav-item:focus-visible, .chip:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Message time */
+.msg-time { font-size: 10px; color: var(--muted); margin-top: 4px; text-align: right; }
+.msg.user .msg-time { color: rgba(255,255,255,0.6); }
+
+/* Retry button */
+.retry-btn { font-size: 11px; padding: 4px 8px; height: auto; background: var(--red); margin-top: 6px; }
+
+/* Sidebar hover expand */
+.sidebar.collapsed:hover { width: 248px; }
+.sidebar.collapsed:hover .brand-text,
+.sidebar.collapsed:hover .status-text,
+.sidebar.collapsed:hover .nav-item span,
+.sidebar.collapsed:hover .nav-label,
+.sidebar.collapsed:hover .dev-badge,
+.sidebar.collapsed:hover .bot-toggle span,
+.sidebar.collapsed:hover .ver { display: block; }
