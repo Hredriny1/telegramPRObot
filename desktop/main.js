@@ -68,6 +68,8 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  console.log('preload exists:', require('fs').existsSync(path.join(__dirname, 'preload.js')));
+  mainWindow.webContents.on('did-fail-load', (e, code, desc) => console.error('LOAD FAIL', code, desc));
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
@@ -150,11 +152,17 @@ ipcMain.handle('get-version', () => app.getVersion());
 
 
 const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) app.quit();
-app.on('second-instance', () => {
-  if (mainWindow) { mainWindow.focus(); }
-});
-app.whenReady().then(createWindow);
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+  app.whenReady().then(createWindow);
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
