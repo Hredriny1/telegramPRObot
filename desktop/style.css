@@ -183,13 +183,86 @@ button:focus-visible, .nav-item:focus-visible, .chip:focus-visible {
 .log-warn { border-left-color: var(--yellow); }
 .log-count { color: var(--muted); font-size: 11px; }
 
-/* Source colors */
-.log-src { font-size: 10px; margin-right: 6px; font-weight: 600; }
+/* ===== Visual improvements 301-315 ===== */
 
-/* Faster animations */
-.view { animation: none; }
-.msg { animation: none; }
+/* Dot grid background */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 20px 20px;
+  pointer-events: none;
+  z-index: 0;
+}
 
-/* Focus mode */
-body.focus-mode .sidebar { width: 0; padding: 0; overflow: hidden; }
-body.focus-mode .topbar { display: none; }
+/* Glass cards */
+.setting-card, .status-card, .console-card {
+  background: rgba(24, 28, 43, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+/* Card depth */
+.setting-card.wide { box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+.setting-card { box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+
+/* Button press */
+button:active { transform: scale(0.97); }
+button { transition: transform 0.1s, opacity 0.15s; }
+
+/* Focus glow */
+.composer:focus-within, input:focus {
+  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.2);
+}
+
+/* Scrollbar on hover */
+::-webkit-scrollbar { opacity: 0; }
+*:hover::-webkit-scrollbar { opacity: 1; }
+
+/* Sidebar active transition */
+.nav-item { transition: background 0.2s, border-color 0.2s; }
+.nav-item.active { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Toast animation */
+.toast { animation: toastIn 0.25s ease; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+
+/* Semantic colors */
+:root {
+  --info: #60a5fa;
+  --warn: #fbbf24;
+  --critical: #f472b6;
+  --success: #34d399;
+}
+
+/* Empty state breathing */
+.empty-state::before {
+  content: '···';
+  display: block;
+  font-size: 32px;
+  letter-spacing: 8px;
+  color: var(--muted);
+  animation: breathe 2s ease-in-out infinite;
+  margin-bottom: 12px;
+}
+@keyframes breathe { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.8; } }
+
+/* Typography scale */
+h1, .brand-name { font-size: 16px; font-weight: 600; }
+h2, .dev-title { font-size: 18px; font-weight: 600; }
+h3, .setting-card h3 { font-size: 14px; font-weight: 500; }
+.muted { font-weight: 400; }
+
+/* Section dividers */
+.nav-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nav-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
