@@ -3,211 +3,54 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Zipply UI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="blob b1"></div>
-  <div class="blob b2"></div>
-
-  <aside id="sidebar" class="legacy-hidden">
-    <button class="collapse-btn" id="collapseBtn" title="Скрыть панель">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <span id="railVersion">1.1.0</span>
-    <span id="crumbTitle">Чат с ботом</span>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <div class="brand"><div class="logo">Z</div><div class="brand-text"><div class="brand-name">Zipply UI</div><div class="brand-sub">TelegramPRO</div></div></div>
+      <button class="collapse-btn" id="collapseBtn" title="Свернуть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    </div>
+    <div class="status-indicator" id="statusIndicator">
+      <div class="status-icon" id="statusIcon">
+        <svg viewBox="0 0 24 24" class="icon-check" id="iconCheck" style="display:none"><circle cx="12" cy="12" r="10" fill="#34d399"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#06140f" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+        <svg viewBox="0 0 24 24" class="icon-cross" id="iconCross"><circle cx="12" cy="12" r="10" fill="#f87171"/><path d="M9 9l6 6M15 9l-6 6" stroke="#2a0a0a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      </div>
+      <div class="status-text"><div class="status-title" id="statusTitle">...</div><div class="status-sub" id="statusSub"></div></div>
+    </div>
+    <nav class="nav">
+      <div class="nav-label">Работа</div>
+      <div class="nav-item active" data-view="chats"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Чат</span></div>
+      <div class="nav-item dev" data-view="devai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>Dev AI</span><em class="dev-badge">DEV</em></div>
+      <div class="nav-label">Система</div>
+      <div class="nav-item" data-view="logs"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Консоль</span></div>
+      <div class="nav-item" data-view="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Настройки</span></div>
+    </nav>
+    <div class="side-foot">
+      <div class="bot-toggle"><span>Бот</span><label class="switch"><input type="checkbox" id="botToggle"><span class="slider"></span></label></div>
+      <div class="ver">Версия <span id="railVersion">1.1.0</span></div>
+    </div>
   </aside>
-
-  <header class="float-status" id="statusIndicator">
-    <div class="status-icon" id="statusIcon">
-      <svg viewBox="0 0 24 24" class="icon-check" id="iconCheck" style="display:none">
-        <circle cx="12" cy="12" r="10" fill="#34d399"/>
-        <path d="M7.5 12.5l3 3 6-6.5" stroke="#06140f" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <svg viewBox="0 0 24 24" class="icon-cross" id="iconCross">
-        <circle cx="12" cy="12" r="10" fill="#f87171"/>
-        <path d="M9 9l6 6M15 9l-6 6" stroke="#2a0a0a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <div class="status-text">
-      <div class="status-title" id="statusTitle">...</div>
-      <div class="status-sub" id="statusSub"></div>
-    </div>
-    <div class="float-divider"></div>
-    <label class="switch" title="Вкл/Выкл бота">
-      <input type="checkbox" id="botToggle">
-      <span class="slider"></span>
-    </label>
-  </header>
-
-  <main class="stage">
+  <main class="main">
+    <header class="topbar"><span id="crumbTitle">Чат с ботом</span></header>
     <section id="viewChats" class="view active">
-      <div class="view-head">
-        <div>
-          <div class="eyebrow">Диалог</div>
-          <h1>Чат с ботом</h1>
-        </div>
+      <div class="view-tools">
+        <div class="status-card" id="statusCard"><div class="status-card-icon checking" id="statusCardIcon"><span class="spinner"></span></div><div class="status-card-info"><div class="status-card-title" id="statusCardTitle">Проверка...</div><div class="status-card-sub" id="statusCardSub"></div></div></div>
         <button id="newChatBtn" class="ghost-btn">+ Новый чат</button>
       </div>
-
-      <div class="status-card" id="statusCard">
-        <div class="status-card-icon checking" id="statusCardIcon"><span class="spinner"></span></div>
-        <div class="status-card-info">
-          <div class="status-card-title" id="statusCardTitle">Проверка...</div>
-          <div class="status-card-sub" id="statusCardSub"></div>
-        </div>
-        <div class="status-card-fails" id="statusCardFails"></div>
-      </div>
-
-      <div class="messages" id="messages"></div>
-
-      <div class="composer">
-        <input type="text" id="chatInput" placeholder="Напиши боту..." autocomplete="off">
-        <button id="sendBtn" class="send-btn" title="Отправить">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-        </button>
-      </div>
+      <div class="chat-col"><div class="messages" id="messages"></div><div class="composer"><input type="text" id="chatInput" placeholder="Напиши сообщение..." autocomplete="off"><button id="sendBtn" class="send-btn" title="Отправить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div><div class="composer-hint">Enter — отправить</div></div>
     </section>
-
     <section id="viewDevAI" class="view dev-layout">
-      <aside class="dev-strip">
-        <div class="eyebrow dev-eyebrow">Dev AI · DEV</div>
-        <h2 class="dev-title">Помощник разработчика</h2>
-        <div class="dev-hint">Состояние бота, ошибки, команды. Нажми чип или напиши свой вопрос.</div>
-        <span id="devStatusChip" class="dev-status off">Проверка...</span>
-        <div class="chips" id="devChips">
-          <button class="chip" data-q="Пинг бота и время ответа">Пинг бота</button>
-          <button class="chip" data-q="Статус системы: что работает, что нет">Статус системы</button>
-          <button class="chip" data-q="Покажи ошибки за последний час">Ошибки за час</button>
-          <button class="chip" data-q="Покажи бан-лист">Бан-лист</button>
-          <button class="chip" data-q="Покажи последние команды, которые выполнялись">Последние команды</button>
-        </div>
-      </aside>
-
-      <section class="dev-main">
-        <header class="dev-head">
-          <div class="topbar-right">
-            <button id="newDevChatBtn" class="ghost-btn">+ Новый</button>
-          </div>
-        </header>
-        <div class="messages" id="devMessages"></div>
-        <div class="composer">
-          <input type="text" id="devInput" placeholder="Спроси Dev AI..." autocomplete="off">
-          <button id="devPlusBtn" class="plus-btn" title="Бан / Разбан">+</button>
-          <button id="devSendBtn" class="send-btn" title="Отправить">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </button>
-        </div>
-      </section>
+      <aside class="dev-side"><div class="eyebrow">Dev AI</div><h2>Помощник</h2><span id="devStatusChip" class="dev-status off">Проверка...</span><div class="chips" id="devChips"><button class="chip" data-q="Пинг бота">Пинг</button><button class="chip" data-q="Статус">Статус</button><button class="chip" data-q="Ошибки">Ошибки</button><button class="chip" data-q="Бан-лист">Бан-лист</button></div></aside>
+      <section class="dev-main"><header class="dev-head"><button id="newDevChatBtn" class="ghost-btn">+ Новый</button></header><div class="messages" id="devMessages"></div><div class="composer"><input type="text" id="devInput" placeholder="Спроси Dev AI..." autocomplete="off"><button id="devPlusBtn" class="plus-btn" title="Бан">+</button><button id="devSendBtn" class="send-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></section>
     </section>
-
-    <section id="viewLogs" class="view">
-      <div class="view-head">
-        <div>
-          <div class="eyebrow">Журнал</div>
-          <h1>Консоль</h1>
-        </div>
-        <button id="clearLogsBtn" class="ghost-btn">Очистить</button>
-      </div>
-      <div class="console-card">
-        <div class="console-tabs" id="consoleTabs">
-          <button class="console-tab active" data-filter="all">All</button>
-          <button class="console-tab" data-filter="ai">AI</button>
-          <button class="console-tab" data-filter="dev">Dev AI</button>
-          <button class="console-tab" data-filter="bot">Bot API</button>
-          <button class="console-tab" data-filter="host">Host</button>
-          <button class="console-tab" data-filter="supabase">Supabase</button>
-        </div>
-        <div class="console-hint">Команды: ping, banlist, idlist...</div>
-        <div class="logs-content" id="logsContent"></div>
-        <div class="console-input-row">
-          <span class="console-prompt">$</span>
-          <input type="text" id="consoleInput" placeholder="команда" autocomplete="off">
-        </div>
-      </div>
-    </section>
-
-    <section id="viewSettings" class="view">
-      <div class="view-head">
-        <div>
-          <div class="eyebrow">Система</div>
-          <h1>Настройки</h1>
-        </div>
-      </div>
-      <div class="settings-grid">
-        <div class="setting-card wide">
-          <h3>Подключение</h3>
-          <p id="settingsStatus">Проверка...</p>
-          <p class="muted" id="settingsError"></p>
-          <div class="control-buttons">
-            <button id="btnRestart" class="btn-restart">Перезапуск</button>
-            <button id="lockBtn" class="ghost-btn">Заблокировать</button>
-          </div>
-        </div>
-        <div class="setting-card">
-          <h3>Хост</h3>
-          <p class="mono">Хостинг подключён</p>
-        </div>
-        <div class="setting-card">
-          <h3>О приложении</h3>
-          <p class="muted" id="appVersion">Zipply UI, версия ...</p>
-        </div>
-      </div>
-    </section>
+    <section id="viewLogs" class="view"><div class="console-card"><div class="console-tabs" id="consoleTabs"><button class="console-tab active" data-filter="all">All</button><button class="console-tab" data-filter="ai">AI</button><button class="console-tab" data-filter="dev">Dev</button><button class="console-tab" data-filter="bot">Bot</button><button class="console-tab" data-filter="host">Host</button><button class="console-tab" data-filter="supabase">DB</button></div><div class="logs-content" id="logsContent"></div><div class="console-input-row"><span class="console-prompt">$</span><input type="text" id="consoleInput" placeholder="команда" autocomplete="off"></div></div></section>
+    <section id="viewSettings" class="view"><div class="settings-grid"><div class="setting-card wide"><h3>Подключение</h3><p id="settingsStatus">Проверка...</p><p class="muted" id="settingsError"></p><div class="control-buttons"><button id="btnRestart" class="btn-restart">Перезапуск</button><button id="lockBtn" class="ghost-btn">Заблокировать</button></div></div><div class="setting-card"><h3>О приложении</h3><p class="muted" id="appVersion">Zipply UI</p></div></div></section>
   </main>
-
-  <nav class="dock" aria-label="Навигация">
-    <div class="dock-item nav-item active" data-view="chats" title="Чат с ботом">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      <span>Чат</span>
-    </div>
-    <div class="dock-item nav-item dev" data-view="devai" title="Dev AI">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-      <span>Dev AI</span>
-    </div>
-    <div class="dock-item nav-item" data-view="logs" title="Консоль">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-      <span>Консоль</span>
-    </div>
-    <div class="dock-item nav-item" data-view="settings" title="Настройки">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      <span>Настройки</span>
-    </div>
-  </nav>
-
-  <div id="wizardOverlay" class="wizard-overlay" style="display:none">
-    <div class="wizard-card">
-      <div class="wizard-header">
-        <span id="wizardTitle">Бан / Разбан</span>
-        <button id="wizardClose" class="ghost-btn">×</button>
-      </div>
-      <div id="wizardBody" class="wizard-body"></div>
-    </div>
-  </div>
-
-  <div id="pinOverlay" class="pin-overlay" style="display:none">
-    <div class="pin-card">
-      <div class="pin-logo">Z</div>
-      <h2>Zipply UI</h2>
-      <p id="pinHint" class="muted">Введите PIN</p>
-      <input type="password" id="pinInput" maxlength="6" placeholder="••••">
-      <button id="pinSubmit" class="btn-shine">Войти</button>
-      <p id="pinError" class="muted"></p>
-    </div>
-  </div>
-
-  <div id="confirmOverlay" class="confirm-overlay" style="display:none">
-    <div class="confirm-card">
-      <h3 id="confirmTitle">Подтвердите действие</h3>
-      <pre id="confirmText" class="confirm-text"></pre>
-      <div class="confirm-actions">
-        <button id="confirmNo" class="ghost-btn">Отмена</button>
-        <button id="confirmYes" class="btn-off">Выполнить</button>
-      </div>
-    </div>
-  </div>
-
+  <div id="wizardOverlay" class="wizard-overlay" style="display:none"><div class="wizard-card"><div class="wizard-header"><span id="wizardTitle">Бан</span><button id="wizardClose" class="ghost-btn">×</button></div><div id="wizardBody" class="wizard-body"></div></div></div>
+  <div id="pinOverlay" class="pin-overlay" style="display:none"><div class="pin-card"><div class="pin-logo">Z</div><h2>Zipply UI</h2><p id="pinHint" class="muted">PIN</p><input type="password" id="pinInput" maxlength="6" placeholder="••••"><button id="pinSubmit" class="btn-shine">Войти</button><p id="pinError" class="muted"></p></div></div>
+  <div id="confirmOverlay" class="confirm-overlay" style="display:none"><div class="confirm-card"><h3 id="confirmTitle">Подтвердите</h3><pre id="confirmText" class="confirm-text"></pre><div class="confirm-actions"><button id="confirmNo" class="ghost-btn">Отмена</button><button id="confirmYes" class="btn-off">OK</button></div></div></div>
   <div id="toastContainer" class="toast-container"></div>
   <script src="renderer.js"></script>
 </body>
