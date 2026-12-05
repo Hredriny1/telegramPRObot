@@ -322,9 +322,10 @@ function addMessage(text, isUser, skipSave = false) {
 function addDevMessage(text, isUser, skipSave = false) {
   const div = document.createElement('div');
   div.className = `msg ${isUser ? 'user' : 'ai'}`;
+  const formatted = escapeHtml(text).replace(/\n/g, '<br>');
   div.innerHTML = isUser
-    ? `<div class="bubble">${escapeHtml(text)}</div><div class="avatar">You</div>`
-    : `<div class="avatar">DEV</div><div class="bubble">${escapeHtml(text)}</div>`;
+    ? `<div class="bubble">${formatted}</div><div class="avatar">You</div>`
+    : `<div class="avatar">DEV</div><div class="bubble">${formatted}</div>`;
   devMessagesEl.appendChild(div);
   devMessagesEl.scrollTop = devMessagesEl.scrollHeight;
   if (!skipSave) {
