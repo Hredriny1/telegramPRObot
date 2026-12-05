@@ -451,15 +451,15 @@ async def lookup_ip_info(target):
         return f"❌ {data.get('message', 'IP не найден')}"
     yn = lambda v: "True" if v else "False"
     return (
-        f"WHOIS: {target}\n"
-        f"IP: {ip}\n"
-        f"Страна: {data.get('country', '?')} ({data.get('countryCode', '?')})\n"
-        f"Город: {data.get('city', '?')}\n"
-        f"Координаты: {data.get('lat', 0)}, {data.get('lon', 0)}\n"
-        f"Провайдер: {data.get('isp', '?')}\n"
-        f"Мобильная: {yn(data.get('mobile'))}\n"
-        f"Прокси/VPN: {yn(data.get('proxy'))}\n"
-        f"Хостинг: {yn(data.get('hosting'))}"
+        f"<b>WHOIS: {target}</b>\n"
+        f"<blockquote>IP: {ip}</blockquote>\n"
+        f"<blockquote>Страна: {data.get('country', '?')} ({data.get('countryCode', '?')})</blockquote>\n"
+        f"<blockquote>Город: {data.get('city', '?')}</blockquote>\n"
+        f"<blockquote>Координаты: {data.get('lat', 0)}, {data.get('lon', 0)}</blockquote>\n"
+        f"<blockquote>Провайдер: {data.get('isp', '?')}</blockquote>\n"
+        f"<blockquote>Мобильная: {yn(data.get('mobile'))}</blockquote>\n"
+        f"<blockquote>Прокси/VPN: {yn(data.get('proxy'))}</blockquote>\n"
+        f"<blockquote>Хостинг: {yn(data.get('hosting'))}</blockquote>"
     )
 
 async def execute_site_command(cmd, bot):
@@ -661,7 +661,7 @@ async def execute_site_command(cmd, bot):
 
 async def cmd_whois(message, bot, bc_id, reply_chat_id, to_dm, arg):
     result = await lookup_ip_info(arg)
-    await send_reply(bot, reply_chat_id, result, bc_id, to_dm, parse_mode=None)
+    await send_reply(bot, reply_chat_id, result, bc_id, to_dm, parse_mode="HTML")
 
 async def handle_business_message(message, bot):
     if message.from_user is None:
