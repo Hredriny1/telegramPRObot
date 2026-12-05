@@ -266,3 +266,56 @@ h3, .setting-card h3 { font-size: 14px; font-weight: 500; }
   height: 1px;
   background: var(--line);
 }
+
+/* ===== Sidebar hover expansion (376-385) ===== */
+.sidebar { transition: width 0.28s cubic-bezier(.2,.8,.2,1); overflow: hidden; }
+.sidebar.collapsed { width: 72px; }
+.sidebar.collapsed:hover { width: 248px; box-shadow: 12px 0 32px rgba(0,0,0,0.45); z-index: 100; }
+
+.brand-text, .status-text, .nav-item span, .nav-label, .dev-badge, .bot-toggle span, .ver {
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.sidebar.collapsed .brand-text,
+.sidebar.collapsed .status-text,
+.sidebar.collapsed .nav-item span,
+.sidebar.collapsed .nav-label,
+.sidebar.collapsed .dev-badge,
+.sidebar.collapsed .bot-toggle span,
+.sidebar.collapsed .ver {
+  opacity: 0; transform: translateX(-8px); pointer-events: none;
+}
+.sidebar.collapsed:hover .brand-text,
+.sidebar.collapsed:hover .status-text,
+.sidebar.collapsed:hover .nav-item span,
+.sidebar.collapsed:hover .nav-label,
+.sidebar.collapsed:hover .dev-badge,
+.sidebar.collapsed:hover .bot-toggle span,
+.sidebar.collapsed:hover .ver {
+  opacity: 1; transform: none;
+}
+
+.sidebar.collapsed .nav-item { justify-content: center; padding: 12px; }
+.sidebar.collapsed:hover .nav-item { justify-content: flex-start; padding: 10px 12px; }
+
+/* ===== Animated checkmarks (386-393) ===== */
+.ico { width: 22px; height: 22px; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ico .ring { stroke-width: 1.5; opacity: 0.35; stroke: currentColor; }
+.ico-ok { color: var(--green); }
+.ico-ok .tick { stroke: var(--green); stroke-dasharray: 22; stroke-dashoffset: 22; animation: draw 0.45s 0.05s ease forwards; }
+.ico-err { color: var(--red); }
+.ico-err .x1, .ico-err .x2 { stroke: var(--red); stroke-dasharray: 14; stroke-dashoffset: 14; animation: draw 0.3s ease forwards; }
+.ico-err .x2 { animation-delay: 0.15s; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* ===== Animations (394-400) ===== */
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.composer.shake { animation: shake 0.3s ease; }
+
+@keyframes bounceIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+.msg { animation: bounceIn 0.2s ease; }
+
+/* Progress line */
+.progress-line { position: fixed; top: 0; left: 0; height: 2px; background: var(--accent); animation: progress 1s ease infinite; }
+@keyframes progress { 0% { width: 0; left: 0; } 50% { width: 50%; } 100% { width: 0; left: 100%; } }
