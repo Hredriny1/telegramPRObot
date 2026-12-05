@@ -233,7 +233,6 @@ function notifyConnChange(connected) {
   }
 }
 function setUIConnection(connected, ping, error) {
-  notifyConnChange(connected);
   updateStatusCard(connected, ping);
   connectionOk = connected && appConnected;
   if (connectionOk) {
@@ -246,8 +245,9 @@ function setUIConnection(connected, ping, error) {
   } else {
     iconCheck.style.display = 'none';
     iconCross.style.display = 'block';
-    statusTitle.textContent = appConnected ? 'Бот не подключен' : 'Отключено';
-    statusSub.textContent = appConnected ? 'Ошибка подключения' : 'Приложение отключено от бота';
+    statusTitle.textContent = 'Нет связи';
+    statusSub.textContent = error || 'Ошибка подключения';
+    if (error) addLog('error', 'Подключение: ' + error, 'host');
     settingsStatus.textContent = appConnected ? 'Не подключено' : 'Отключено';
     settingsError.textContent = error || '';
   }
