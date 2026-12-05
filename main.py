@@ -1233,6 +1233,33 @@ async def remove_ban_supabase(user_id):
         logger.error("Remove ban error: %s", e)
         return False
 
+
+async def get_active_ban(user_id):
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return None
+    url = f"{SUPABASE_URL}/rest/v1/bans?tg_id=eq.{user_id}&select=tg_id,reason,expires_at&limit=1"
+    headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status != 200:
+                    return None
+                rows = await resp.json()
+    except Exception as e:
+        logger.error("get_active_ban: %s", e)
+        return None
+    if not rows:
+        return None
+    ban = rows[0]
+    exp = ban.get("expires_at")
+    if exp and exp != "forever":
+        try:
+            if datetime.fromisoformat(exp) <= datetime.now(ZoneInfo("Europe/Moscow")):
+                return None
+        except (ValueError, TypeError):
+            pass
+    return ban
+
 async def check_ban_supabase(user_id):
     bans = await query_supabase("bans", "tg_id,expires_at", 100)
     if not bans:
