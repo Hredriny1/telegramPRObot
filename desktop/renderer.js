@@ -1,3 +1,14 @@
+// Check if preload loaded
+if (typeof window.api === 'undefined') {
+  console.error('window.api not available - preload.js failed to load');
+  document.addEventListener('DOMContentLoaded', () => {
+    const title = document.getElementById('statusTitle');
+    const sub = document.getElementById('statusSub');
+    if (title) title.textContent = 'Ошибка';
+    if (sub) sub.textContent = 'preload не загружен';
+  });
+}
+
 const statusIcon = document.getElementById('statusIcon');
 const iconCheck = document.getElementById('iconCheck');
 const iconCross = document.getElementById('iconCross');
@@ -262,6 +273,10 @@ function setBotState(on) {
 }
 
 async function updateConnection() {
+  if (!window.api) {
+    setUIConnection(false, -1, 'preload не загружен');
+    return;
+  }
   if (threatMode) { setUIConnection(false, -1, 'Null error'); return; }
   if (!appConnected) {
     setUIConnection(false, -1, 'Приложение отключено');
@@ -269,6 +284,7 @@ async function updateConnection() {
   }
   try {
     const res = await window.api.checkConnection();
+    if (!res) { setUIConnection(false, -1, 'Нет ответа'); return; }
     setUIConnection(res.connected, res.ping, res.error);
     const state = res.connected ? 'ok' : 'error';
     if (state !== lastConnState) {
