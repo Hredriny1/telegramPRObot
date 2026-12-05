@@ -236,26 +236,26 @@ function setUIConnection(connected, ping, error) {
   updateStatusCard(connected, ping);
   connectionOk = connected && appConnected;
   if (connectionOk) {
-    iconCheck.style.display = 'block';
-    iconCross.style.display = 'none';
-    statusTitle.textContent = 'Бот подключен';
-    statusSub.textContent = ping >= 0 ? `Пинг: ${ping} мс` : 'Онлайн';
-    settingsStatus.textContent = 'Подключено';
-    settingsError.textContent = '';
+    if (iconCheck) iconCheck.style.display = 'block';
+    if (iconCross) iconCross.style.display = 'none';
+    if (statusTitle) statusTitle.textContent = 'Бот подключен';
+    if (statusSub) statusSub.textContent = ping >= 0 ? `Пинг: ${ping} мс` : 'Онлайн';
+    if (settingsStatus) settingsStatus.textContent = 'Подключено';
+    if (settingsError) settingsError.textContent = '';
   } else {
-    iconCheck.style.display = 'none';
-    iconCross.style.display = 'block';
-    statusTitle.textContent = 'Нет связи';
-    statusSub.textContent = error || 'Ошибка подключения';
+    if (iconCheck) iconCheck.style.display = 'none';
+    if (iconCross) iconCross.style.display = 'block';
+    if (statusTitle) statusTitle.textContent = 'Нет связи';
+    if (statusSub) statusSub.textContent = error || 'Ошибка подключения';
     if (error) addLog('error', 'Подключение: ' + error, 'host');
-    settingsStatus.textContent = appConnected ? 'Не подключено' : 'Отключено';
-    settingsError.textContent = error || '';
+    if (settingsStatus) settingsStatus.textContent = appConnected ? 'Не подключено' : 'Отключено';
+    if (settingsError) settingsError.textContent = error || '';
   }
   updateControlButtons();
 }
 
 function updateControlButtons() {
-  btnRestart.style.display = appConnected ? 'inline-block' : 'none';
+  if (btnRestart) btnRestart.style.display = appConnected ? 'inline-block' : 'none';
   if (botToggle) botToggle.checked = appConnected;
 }
 
