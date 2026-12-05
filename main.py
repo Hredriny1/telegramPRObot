@@ -518,8 +518,11 @@ async def execute_site_command(cmd, bot):
                         break
             if not tid:
                 return "❌ ID не найден"
-            ok = await api_add_ban(tid, target.lstrip("@"), ts, reason)
-            return f"✅ Забанен {tid}" if ok else "❌ Ошибка"
+            existing = await get_active_ban(tid)
+            if existing:
+                return f"⚠️ {tid} уже в бане\nПричина: {existing.get('reason', '—')}\nДо: {existing.get('expires_at', '—')}"
+            ok = await add_ban_supabase(tid, target.lstrip("@"), ts, reason)
+            return f"✅ Забанен {tid} до {ts}\nПричина: {reason}" if ok else "❌ Ошибка бана"
 
         elif command == "unban":
             target = arg.strip().lstrip("@")
@@ -533,7 +536,9 @@ async def execute_site_command(cmd, bot):
                     if info["username"] == target:
                         tid = uid
                         break
-            ok = await api_remove_ban(tid, target)
+            if not await get_active_ban(tid):
+                return f"ℹ️ {tid} не находится в бане"
+            ok = await remove_ban_supabase(tid)
             return f"✅ Разбанен {tid}" if ok else "❌ Ошибка"
 
         elif command == "banlist":
@@ -1232,33 +1237,6 @@ async def remove_ban_supabase(user_id):
     except Exception as e:
         logger.error("Remove ban error: %s", e)
         return False
-
-
-async def get_active_ban(user_id):
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        return None
-    url = f"{SUPABASE_URL}/rest/v1/bans?tg_id=eq.{user_id}&select=tg_id,reason,expires_at&limit=1"
-    headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
-    try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                if resp.status != 200:
-                    return None
-                rows = await resp.json()
-    except Exception as e:
-        logger.error("get_active_ban: %s", e)
-        return None
-    if not rows:
-        return None
-    ban = rows[0]
-    exp = ban.get("expires_at")
-    if exp and exp != "forever":
-        try:
-            if datetime.fromisoformat(exp) <= datetime.now(ZoneInfo("Europe/Moscow")):
-                return None
-        except (ValueError, TypeError):
-            pass
-    return ban
 
 async def check_ban_supabase(user_id):
     bans = await query_supabase("bans", "tg_id,expires_at", 100)
