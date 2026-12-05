@@ -208,9 +208,9 @@ function updateStatusCard(connected, ping) {
   if (connected) {
     icon.className = 'status-card-icon online';
     icon.textContent = '✓';
-    title.textContent = 'Бот онлайн';
-    sub.textContent = ping >= 0 ? ping + ' мс' : '';
-    fails.textContent = '';
+    if (title) title.textContent = 'Бот онлайн';
+    if (sub) sub.textContent = ping >= 0 ? ping + ' мс' : '';
+    if (fails) fails.textContent = '';
     failCount = 0;
   } else {
     icon.className = 'status-card-icon offline';
