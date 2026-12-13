@@ -65,9 +65,9 @@ except ValueError:
 
 logger.info("=" * 70)
 logger.info("🤖 Запуск Telegram бота")
-logger.info("OWNER_ID: %s", OWNER_ID)
+# logger.info("OWNER_ID configured")
 logger.info("SITE_API_URL: %s", SITE_API_URL if SITE_API_URL else "не задан")
-logger.info("APP_TOKEN: %s", APP_TOKEN)
+# logger.info("APP_TOKEN configured")
 logger.info("=" * 70)
 
 # ============================================================
