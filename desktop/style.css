@@ -354,3 +354,39 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--bg-card); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--bg-hover); }
+
+/* Matched from original Zipply */
+.composer {
+  --composer-radius: 22px;
+  background: #101010;
+  border-radius: var(--composer-radius);
+  padding: 7px 9px;
+}
+.composer input {
+  font: 400 15.5px/22px Inter, system-ui, sans-serif;
+  color: #efefef;
+  min-height: 40px;
+}
+.messages {
+  padding: 16px 12%;
+}
+.bubble {
+  font: 400 15.5px/22px Inter, system-ui, sans-serif;
+  border-radius: 18px;
+}
+.msg.user .bubble {
+  background: #0088ff;
+  border-radius: 18px 18px 4px 18px;
+}
+.msg.ai .bubble {
+  background: #2c2c2e;
+  border-radius: 18px 18px 18px 4px;
+}
+.topbar {
+  background: #101010;
+  padding: 8px 12px;
+}
+.sidebar {
+  width: 216px;
+  background: #1c1c1c;
+}
