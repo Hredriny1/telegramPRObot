@@ -31,3 +31,9 @@ AGPL-3.0 — см. [LICENSE](LICENSE)
 
 - `main.py` — бот + HTTP API
 - `desktop/` — Electron-приложение
+
+## Chatbox Desktop
+
+Для оценки UI используется [Chatbox](https://github.com/chatboxai/chatbox).
+
+Сборка запускается через Actions → Build Chatbox → Run workflow.
