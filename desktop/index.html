@@ -39,7 +39,19 @@
         <div class="status-card" id="statusCard"><div class="status-card-icon checking" id="statusCardIcon"><span class="spinner"></span></div><div class="status-card-info"><div class="status-card-title" id="statusCardTitle">Проверка...</div><div class="status-card-sub" id="statusCardSub"></div></div></div>
         <button id="newChatBtn" class="ghost-btn">+ Новый чат</button>
       </div>
-      <div class="chat-col"><div class="messages" id="messages"></div><div class="composer"><input type="text" id="chatInput" placeholder="Напиши сообщение..." autocomplete="off"><button id="sendBtn" class="send-btn" title="Отправить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div><div class="composer-hint">Enter — отправить</div></div>
+      <div class="chat-col"><div class="messages" id="messages"></div><div class="model-bar" id="modelBar">
+        <button class="model-btn" id="modelBtn">AI · Low</button>
+        <div class="model-menu" id="modelMenu" style="display:none">
+          <div class="model-section">Тип</div>
+          <button class="model-option" data-type="ai">AI</button>
+          <button class="model-option" data-type="dev">Dev AI</button>
+          <div class="model-section">Качество</div>
+          <button class="model-option" data-level="low">Low</button>
+          <button class="model-option" data-level="high">High</button>
+          <button class="model-option" data-level="max">Max</button>
+        </div>
+      </div>
+      <div class="composer"><input type="text" id="chatInput" placeholder="Напиши сообщение..." autocomplete="off"><button id="sendBtn" class="send-btn" title="Отправить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div><div class="composer-hint">Enter — отправить</div></div>
     </section>
     <section id="viewDevAI" class="view dev-layout">
       <aside class="dev-side"><div class="eyebrow">Dev AI</div><h2>Помощник</h2><span id="devStatusChip" class="dev-status off">Проверка...</span><div class="chips" id="devChips"><button class="chip" data-q="Пинг бота">Пинг</button><button class="chip" data-q="Статус">Статус</button><button class="chip" data-q="Ошибки">Ошибки</button><button class="chip" data-q="Бан-лист">Бан-лист</button></div></aside>
