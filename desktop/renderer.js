@@ -68,8 +68,8 @@ async function sendMessage() {
   modelBtn.style.opacity = '0.6';
 
   try {
-    const endpoint = chatType === 'dev' ? 'ask-dev-ai' : 'ask-ai';
-    const res = await window.api[endpoint](text, chatLevel);
+    const method = chatType === 'dev' ? 'askDevAI' : 'askAI';
+    const res = await window.api[method](text);
     addMessage(res.result || res.error || 'Ошибка', false);
   } catch (e) {
     addMessage('Ошибка: ' + e.message, false);
