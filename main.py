@@ -66,7 +66,7 @@ except ValueError:
 logger.info("=" * 70)
 logger.info("🤖 Запуск Telegram бота")
 # logger.info("OWNER_ID configured")
-logger.info("SITE_API_URL: %s", SITE_API_URL if SITE_API_URL else "не задан")
+# logger.info("SITE_API_URL configured")
 # logger.info("APP_TOKEN configured")
 logger.info("=" * 70)
 
@@ -1169,6 +1169,38 @@ async def api_maintenance_handler(request):
 # TiDB / MySQL
 # ============================================================
 
+import ssl as ssl_module
+
+ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY", "")
+
+def encrypt_field(plaintext):
+    if not ENCRYPTION_KEY or not plaintext:
+        return plaintext
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        import base64
+        key = base64.b64decode(ENCRYPTION_KEY)
+        aesgcm = AESGCM(key)
+        nonce = os.urandom(12)
+        ct = aesgcm.encrypt(nonce, plaintext.encode(), None)
+        return base64.b64encode(nonce + ct).decode()
+    except Exception:
+        return plaintext
+
+def decrypt_field(ciphertext):
+    if not ENCRYPTION_KEY or not ciphertext:
+        return ciphertext
+    try:
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        import base64
+        key = base64.b64decode(ENCRYPTION_KEY)
+        aesgcm = AESGCM(key)
+        data = base64.b64decode(ciphertext)
+        nonce, ct = data[:12], data[12:]
+        return aesgcm.decrypt(nonce, ct, None).decode()
+    except Exception:
+        return ciphertext
+
 _db_pool = None
 
 async def get_pool():
@@ -1179,6 +1211,9 @@ async def get_pool():
         logger.warning("TIDB_PASSWORD not set")
         return None
     try:
+        ssl_ctx = ssl_module.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl_module.CERT_NONE
         _db_pool = await aiomysql.create_pool(
             host=TIDB_HOST,
             port=TIDB_PORT,
@@ -1188,7 +1223,8 @@ async def get_pool():
             autocommit=True,
             charset="utf8mb4",
             minsize=1,
-            maxsize=5
+            maxsize=5,
+            ssl=ssl_ctx
         )
         logger.info("DB pool created")
         return _db_pool
@@ -1382,7 +1418,7 @@ async def start_http_api():
     await runner.setup()
     site = aiohttp_web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
-    logger.info(f"🌐 HTTP API запущен на 0.0.0.0:{port}")
+    # logger.info("HTTP API started")
 
 
 async def maintenance_watchdog(bot_instance):
