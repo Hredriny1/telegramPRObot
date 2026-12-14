@@ -53,6 +53,7 @@ function addMessage(text, isUser) {
   messagesEl.appendChild(div);
   messagesEl.scrollTop = messagesEl.scrollHeight;
   messages.push({ text, isUser });
+  saveChat();
 }
 
 function escapeHtml(s) {
@@ -68,8 +69,8 @@ async function sendMessage() {
   modelBtn.style.opacity = '0.6';
 
   try {
-    const method = chatType === 'dev' ? 'askDevAI' : 'askAI';
-    const res = await window.api[method](text);
+    const endpoint = chatType === 'dev' ? 'ask-dev-ai' : 'ask-ai';
+    const res = await window.api[endpoint](text, chatLevel);
     addMessage(res.result || res.error || 'Ошибка', false);
   } catch (e) {
     addMessage('Ошибка: ' + e.message, false);
@@ -88,3 +89,34 @@ newChatBtn.addEventListener('click', () => {
 });
 
 document.getElementById('winClose').addEventListener('click', () => window.close());
+
+const levelSlider = document.getElementById('levelSlider');
+const levels = ['low', 'high', 'max'];
+if (levelSlider) {
+  levelSlider.addEventListener('input', () => {
+    if (chatLocked) return;
+    chatLevel = levels[levelSlider.value];
+    updateModelLabel();
+  });
+}
+
+// Chat saving (1 hour TTL)
+const CHAT_TTL = 60 * 60 * 1000;
+function saveChat() {
+  const data = { messages, chatType, chatLevel, savedAt: Date.now() };
+  localStorage.setItem('chat_data', JSON.stringify(data));
+}
+function loadChat() {
+  try {
+    const data = JSON.parse(localStorage.getItem('chat_data') || '{}');
+    if (data.savedAt && Date.now() - data.savedAt < CHAT_TTL) {
+      messages = data.messages || [];
+      chatType = data.chatType || 'ai';
+      chatLevel = data.chatLevel || 'low';
+      messages.forEach(m => addMessage(m.text, m.isUser, true));
+      updateModelLabel();
+      if (messages.length) { chatLocked = true; modelBtn.style.opacity = '0.6'; }
+    }
+  } catch(e) {}
+}
+loadChat();
