@@ -1111,3 +1111,55 @@ window.api.getVersion().then((v) => {
     }
   });
 })();
+
+
+// ===== Model Selector =====
+let chatType = 'ai';
+let chatLevel = 'low';
+let chatLocked = false;
+
+const modelBtn = document.getElementById('modelBtn');
+const modelMenu = document.getElementById('modelMenu');
+
+if (modelBtn && modelMenu) {
+  modelBtn.addEventListener('click', () => {
+    if (chatLocked) return;
+    modelMenu.style.display = modelMenu.style.display === 'none' ? 'block' : 'none';
+  });
+
+  modelMenu.querySelectorAll('.model-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      if (chatLocked) return;
+      if (opt.dataset.type) chatType = opt.dataset.type;
+      if (opt.dataset.level) chatLevel = opt.dataset.level;
+      modelBtn.textContent = (chatType === 'dev' ? 'Dev AI' : 'AI') + ' · ' + chatLevel.charAt(0).toUpperCase() + chatLevel.slice(1);
+      modelMenu.style.display = 'none';
+    });
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!modelBtn.contains(e.target) && !modelMenu.contains(e.target)) {
+      modelMenu.style.display = 'none';
+    }
+  });
+}
+
+function lockChatType() {
+  chatLocked = true;
+  if (modelBtn) modelBtn.style.opacity = '0.6';
+}
+
+function unlockChatType() {
+  chatLocked = false;
+  if (modelBtn) modelBtn.style.opacity = '1';
+}
+
+// Lock on first message
+const origSend = window.sendMessage;
+if (typeof sendMessage === 'function') {
+  const _send = sendMessage;
+  window.sendMessage = async function() {
+    lockChatType();
+    return _send.apply(this, arguments);
+  };
+}
