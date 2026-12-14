@@ -1,12 +1,12 @@
 :root {
-  --bg: #0a0a0c;
-  --bg-elevated: #141416;
-  --bg-card: #1c1c1e;
-  --bg-hover: #252528;
-  --text: #f0f0f2;
-  --text-secondary: #8e8e93;
-  --text-tertiary: #636366;
-  --accent: #0a84ff;
+  --bg: #101010;
+  --bg-elevated: #1c1c1c;
+  --bg-card: #202020;
+  --bg-hover: #242424;
+  --text: #ffffff;
+  --text-secondary: #a0a0a0;
+  --text-tertiary: #8e8e8e;
+  --accent: #0088ff;
   --accent-hover: #409cff;
   --border: rgba(255,255,255,0.08);
   --user-msg: #0a84ff;
@@ -354,7 +354,3 @@ body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--bg-card); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--bg-hover); }
-
-.level-slider { padding: 12px; }
-.level-slider input[type=range] { width: 100%; accent-color: var(--accent); }
-.level-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-tertiary); margin-top: 4px; }
