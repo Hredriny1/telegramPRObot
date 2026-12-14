@@ -27,6 +27,12 @@ jobs:
         with:
           version: 10
 
+      - name: Create .npmrc
+        working-directory: chatbox
+        run: |
+          echo "registry=https://registry.npmjs.org/" > .npmrc
+          echo "shamefully-hoist=true" >> .npmrc
+
       - name: Install dependencies
         working-directory: chatbox
         run: pnpm install
