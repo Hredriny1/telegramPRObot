@@ -22,11 +22,11 @@ function updateLabel() {
   footerModel.textContent = label;
 }
 
-function addMsg(text, user) {
+function addMsg(text, user, isError) {
   const row = document.createElement('div');
   row.className = 'msg ' + (user ? 'user' : 'ai');
   const bubble = document.createElement('div');
-  bubble.className = 'bubble';
+  bubble.className = 'bubble' + (isError ? ' error' : '');
   bubble.textContent = text;
   row.appendChild(bubble);
   messages.appendChild(row);
@@ -48,7 +48,7 @@ async function sendMsg() {
     const r = await fn(text);
     addMsg(r.ok ? r.text : 'Ошибка: ' + (r.error || 'неизвестно'), false);
   } catch (e) {
-    addMsg('Ошибка: ' + e.message, false);
+    addMsg('Ошибка: ' + e.message, false, true);
   } finally {
     statusBar.style.display = 'none';
     busy = false;
