@@ -2,7 +2,6 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
   <title>Zipply UI</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -10,19 +9,17 @@
   <div class="app">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="icon-btn" id="sidebarToggle" title="Меню">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
-        </button>
-        <button class="icon-btn" title="Голос"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
-        <button class="icon-btn" id="settingsBtn" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+        <button class="icon-btn" id="sidebarToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg></button>
+        <button class="icon-btn" id="settingsBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
       <div class="topbar-center">
         <div class="chat-title" id="chatTitle">Новый чат</div>
-        <div class="chat-status">Зиппли отдыхает</div>
+        <div class="chat-status" id="chatStatus">Зиппли отдыхает</div>
       </div>
       <div class="topbar-right">
-        <button class="win-btn" id="winMin">—</button>
-        <button class="win-btn" id="winMax">□</button>
+        <button class="win-btn">—</button>
+        <button class="win-btn">□</button>
         <button class="win-btn win-close" id="winClose">×</button>
       </div>
     </header>
@@ -41,30 +38,31 @@
 
     <main class="main">
       <div class="messages" id="messages"></div>
+      <div class="status-bar" id="statusBar" style="display:none">Готовлю ответ...</div>
       
       <div class="composer-wrap">
-        <div class="model-bar">
+        <div class="model-selector">
           <button class="model-btn" id="modelBtn">AI · Low</button>
-          <div class="model-menu" id="modelMenu" style="display:none">
-            <div class="model-section">Тип</div>
-            <button class="model-option" data-type="ai">AI</button>
-            <button class="model-option" data-type="dev">Dev AI</button>
-            <div class="model-section">Качество</div>
-            <div class="level-slider">
+          <div class="model-popup" id="modelPopup" style="display:none">
+            <div class="popup-section">Тип</div>
+            <button class="popup-opt" data-type="ai">AI</button>
+            <button class="popup-opt" data-type="dev">Dev AI</button>
+            <div class="popup-section">Качество</div>
+            <div class="level-row">
+              <span class="level-label" id="levelLabel">Low</span>
               <input type="range" id="levelSlider" min="0" max="2" value="0">
-              <div class="level-labels"><span>Low</span><span>High</span><span>Max</span></div>
             </div>
           </div>
         </div>
         <div class="composer">
-          <button class="composer-btn" title="Добавить">+</button>
-          <input type="text" id="chatInput" placeholder="Напишите сообщение" autocomplete="off">
-          <button class="composer-btn" title="Голос"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/></svg></button>
-          <button class="send-btn" id="sendBtn" title="Отправить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="comp-btn">+</button>
+          <input type="text" id="chatInput" placeholder="Напишите сообщение">
+          <button class="comp-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/></svg></button>
+          <button class="send-btn" id="sendBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
         </div>
-        <div class="composer-footer">
-          <span class="footer-item">≈0,5 %</span>
-          <span class="footer-item">С подтверждением</span>
+        <div class="footer-row">
+          <span>≈0,5 %</span>
+          <span>С подтверждением</span>
           <span class="footer-model" id="footerModel">AI · Low</span>
         </div>
       </div>
@@ -72,25 +70,19 @@
 
     <div class="settings-overlay" id="settingsOverlay" style="display:none">
       <div class="settings-panel">
-        <div class="settings-header">
-          <span>Настройки</span>
-          <button class="close-btn" id="closeSettings">×</button>
-        </div>
-        <div class="settings-content">
-          <div class="settings-section">
-            <div class="section-title">Аккаунт</div>
-            <div class="account-card">
-              <div class="account-avatar">🦁</div>
-              <div class="account-name">#долбаеб</div>
-              <div class="account-handle">@SiHpidora</div>
-              <span class="account-badge">Аккаунт Zipply</span>
-            </div>
+        <div class="settings-header"><span>Аккаунт</span><button class="close-btn" id="closeSettings">×</button></div>
+        <div class="settings-body">
+          <div class="account-card">
+            <div class="acc-avatar">🦁</div>
+            <div class="acc-name">#долбаеб</div>
+            <div class="acc-handle">@SiHpidora</div>
+            <span class="acc-badge">Аккаунт Zipply</span>
           </div>
-          <div class="settings-section">
-            <div class="section-title">Лимиты использования <span class="tariff">Тариф: free</span></div>
-            <div class="limit-row"><span>Окно 5 часов</span><span class="limit-val">нет данных</span></div>
+          <div class="limits-card">
+            <div class="limits-header">Лимиты использования <span class="tariff">Тариф: free</span></div>
+            <div class="limit-row"><span>Окно 5 часов</span><span>нет данных</span></div>
             <div class="limit-bar"></div>
-            <div class="limit-row"><span>Неделя</span><span class="limit-val">нет данных</span></div>
+            <div class="limit-row"><span>Неделя</span><span>нет данных</span></div>
             <div class="limit-bar"></div>
           </div>
         </div>
