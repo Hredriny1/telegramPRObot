@@ -351,3 +351,13 @@ button:active { transform: scale(0.97); }
   .dev-layout { flex-direction: column; }
   .dev-side { width: 100%; max-height: 200px; }
 }
+
+/* Model selector */
+.model-bar { position: relative; display: flex; justify-content: center; margin-bottom: 8px; }
+.model-btn { background: #2a2a2e; border: 1px solid #3a3a3e; border-radius: 16px; padding: 6px 14px; color: #aaa; font-size: 12px; cursor: pointer; }
+.model-btn:hover { background: #333; color: #fff; }
+.model-menu { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: #1e1e22; border: 1px solid #333; border-radius: 12px; padding: 8px; min-width: 140px; margin-bottom: 6px; z-index: 100; }
+.model-section { font-size: 10px; color: #666; padding: 6px 8px 2px; text-transform: uppercase; }
+.model-option { display: block; width: 100%; text-align: left; background: none; border: none; color: #ccc; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.model-option:hover { background: #333; color: #fff; }
+.model-option.active { color: #6d5efc; }
