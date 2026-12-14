@@ -1,0 +1,43 @@
+name: Build Chatbox
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-chatbox.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Chatbox
+        uses: actions/checkout@v4
+        with:
+          repository: chatboxai/chatbox
+          path: chatbox
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 10
+
+      - name: Install dependencies
+        working-directory: chatbox
+        run: pnpm install
+
+      - name: Build
+        working-directory: chatbox
+        run: pnpm run package
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chatbox-EXE
+          path: chatbox/release/*.exe
+          if-no-files-found: warn
