@@ -50,9 +50,10 @@
             <button class="model-option" data-type="ai">AI</button>
             <button class="model-option" data-type="dev">Dev AI</button>
             <div class="model-section">Качество</div>
-            <button class="model-option" data-level="low">Low</button>
-            <button class="model-option" data-level="high">High</button>
-            <button class="model-option" data-level="max">Max</button>
+            <div class="level-slider">
+              <input type="range" id="levelSlider" min="0" max="2" value="0">
+              <div class="level-labels"><span>Low</span><span>High</span><span>Max</span></div>
+            </div>
           </div>
         </div>
         <div class="composer">
