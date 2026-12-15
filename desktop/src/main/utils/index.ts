@@ -56,7 +56,7 @@ export const getUserDataPath = (): string => {
 }
 
 /**
- * Root directory for heavyweight data (Python, models, llama.cpp).
+ * Root directory for heavyweight data (models, llama.cpp).
  * Reads `installDir` from config.json synchronously so it's available
  * before any async init. Falls back to `getUserDataPath()`.
  */
@@ -167,7 +167,6 @@ export const findAvailablePort = async (
   throw new Error('No available ports found')
 }
 
-// Python download section removed
 
 
 const getPlatformString = () => {
@@ -204,7 +203,6 @@ const getArchString = () => {
   }
 }
 
-// uninstallPython removed
   installationDir = installationDir || '/dev/null'
   if (!fs.existsSync(installationDir)) {
     log.error('removed')
@@ -496,7 +494,7 @@ export const setConfig = async (config: Partial<AppConfig>): Promise<void> => {
 
 export const resetApp = async (): Promise<void> => {
   await null
-  log.info('Uninstalled Python environment')
+  log.info('Cleanup done')
 
   const configPath = path.join(getUserDataPath(), 'config.json')
   if (fs.existsSync(configPath)) {
