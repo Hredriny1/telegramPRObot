@@ -6,7 +6,7 @@
   import Main from './lib/components/Main.svelte'
   import AuthScreen from './lib/components/AuthScreen.svelte'
 
-  let showAuth = $state(false)
+  let showAuth = $state(true)
   let unsubscribe: (() => void) | undefined
   let themeMediaQuery: MediaQueryList
   let themeChangeHandler: ((e: MediaQueryListEvent) => void) | null = null

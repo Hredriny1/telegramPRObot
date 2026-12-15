@@ -786,9 +786,7 @@ if (!gotTheLock) {
     })
 
     // Python/uv
-    ipcMain.handle('install:python', async () => {
-      return false; // DISABLED - no downloads
-    }))
+    // install:python REMOVED)
         sendToRenderer('status:python', res)
         return res
       } catch (error) {
@@ -798,9 +796,7 @@ if (!gotTheLock) {
       }
     })
 
-    ipcMain.handle('status:python', async () => {
-      return (await isPythonInstalled()) && (await isUvInstalled())
-    })
+    // status:python REMOVED
 
     // Package
     ipcMain.handle('install:package', async () => {
