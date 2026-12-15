@@ -49,9 +49,6 @@ const api = {
   getConfig: () => ipcRenderer.invoke('get:config'),
   setConfig: (config: Record<string, any>) => ipcRenderer.invoke('set:config', config),
 
-  // Python/uv
-  installPython: () => ipcRenderer.invoke('install:python'),
-  getPythonStatus: () => ipcRenderer.invoke('status:python'),
 
   // Package
   installPackage: () => ipcRenderer.invoke('install:package'),

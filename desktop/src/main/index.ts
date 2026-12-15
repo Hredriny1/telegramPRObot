@@ -26,9 +26,7 @@ import {
   getUserDataPath,
   getInstallDir,
   installPackage,
-  installPython,
   isPackageInstalled,
-  isPythonInstalled,
   getPackageVersion,
   uninstallPackage,
   isUvInstalled,
@@ -37,7 +35,6 @@ import {
   setConfig,
   startServer,
   webuiService,
-  uninstallPython,
   type AppConfig
 } from './utils'
 

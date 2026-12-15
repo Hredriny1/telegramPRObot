@@ -190,46 +190,12 @@ const getArchString = () => {
 
 // generateDownloadUrl REMOVED
   Object.fromEntries(Object.entries({ ...process.env, ...extra }).filter(([key, value]) =>
-    value !== undefined && !/^(LD_PRELOAD|LD_AUDIT|DYLD_INSERT_LIBRARIES|DYLD_LIBRARY_PATH|DYLD_FRAMEWORK_PATH|DYLD_FORCE_FLAT_NAMESPACE|NODE_OPTIONS|NODE_PATH|ELECTRON_RUN_AS_NODE|ELECTRON_NO_ASAR|PYTHONINSPECT|PYTHONSTARTUP|PYTHONHOME)$/i.test(key)
   ))
 
-const pythonEnv = (extra: Record<string, string> = {}): Record<string, string> => {
-  const base = getProcessEnv(extra)
 
-  if (process.platform === 'win32') {
-    // python.exe lives at the root of the installation directory on Windows
-    const pythonDir = getPythonInstallationDir()
-    const currentPath = base['PATH'] || base['Path'] || ''
-    base['PATH'] = `${pythonDir};${currentPath}`
-    base['PYTHONIOENCODING'] = 'utf-8'
-  }
-
-  return base
-}
-
-export const isPythonInstalled = (installationDir?: string) => {
-  const pythonPath = getPythonPath(installationDir)
-  if (!fs.existsSync(pythonPath)) {
-    return false
-  }
+// isUvInstalled removed
   try {
-    const pythonVersion = execFileSync(pythonPath, ['--version'], {
       encoding: 'utf-8',
-      env: pythonEnv()
-    })
-    log.info('Installed Python Version:', pythonVersion.trim())
-    return true
-  } catch {
-    return false
-  }
-}
-
-export const isUvInstalled = (installationDir?: string) => {
-  const pythonPath = getPythonPath(installationDir)
-  try {
-    const result = execFileSync(pythonPath, ['-m', 'uv', '--version'], {
-      encoding: 'utf-8',
-      env: pythonEnv()
     })
     log.info('Installed uv Version:', result.trim())
     return true
@@ -238,7 +204,7 @@ export const isUvInstalled = (installationDir?: string) => {
   }
 }
 
-export const uninstallPython = (installationDir?: string): boolean => {
+// uninstallPython removed
   installationDir = installationDir || getPythonInstallationDir()
   if (!fs.existsSync(installationDir)) {
     log.error('Python installation not found')
@@ -279,9 +245,7 @@ const _installPackage_disabled = (packageName: string, version?: string, onStatu
     }
     // uv can remove packages before failing; retain this across crashes until a repair succeeds.
     fs.writeFileSync(marker, '')
-    const pythonPath = getPythonPath()
     const commandProcess = spawn(
-      pythonPath,
       [
         '-m',
         'uv',
@@ -291,7 +255,6 @@ const _installPackage_disabled = (packageName: string, version?: string, onStatu
         ...(version ? [`${packageName}==${version}`] : [packageName, '-U'])
       ],
       {
-        env: pythonEnv(), signal, windowsHide: true
       }
     )
 
@@ -332,7 +295,6 @@ const _installPackage_disabled = (packageName: string, version?: string, onStatu
     signal?.throwIfAborted()
     if (packageName === 'open-webui') {
       execFileSync(getPythonPath(), ['-c', 'import open_webui, pydantic_core, uvicorn._subprocess'], {
-        env: pythonEnv(), timeout: 30000, windowsHide: true
       })
     }
     fs.unlinkSync(marker)
@@ -353,12 +315,8 @@ export const installPackages = async (
 }
 
 export const isPackageInstalled = (packageName: string): boolean => {
-  const pythonPath = getPythonPath()
-  if (!fs.existsSync(pythonPath)) return false
   try {
-    const info = execFileSync(pythonPath, ['-m', 'uv', 'pip', 'show', packageName], {
       encoding: 'utf-8',
-      env: pythonEnv()
     })
     return info.includes(`Name: ${packageName}`)
   } catch {
@@ -367,12 +325,8 @@ export const isPackageInstalled = (packageName: string): boolean => {
 }
 
 export const getPackageVersion = (packageName: string): string | null => {
-  const pythonPath = getPythonPath()
-  if (!fs.existsSync(pythonPath)) return null
   try {
-    const info = execFileSync(pythonPath, ['-m', 'uv', 'pip', 'show', packageName], {
       encoding: 'utf-8',
-      env: pythonEnv()
     })
     const match = info.match(/^Version:\s*(.+)$/m)
     return match ? match[1].trim() : null
@@ -383,12 +337,8 @@ export const getPackageVersion = (packageName: string): string | null => {
 
 export const uninstallPackage = (packageName: string): boolean => {
   if (packageInstall || webuiService.info.pid !== null) return false
-  const pythonPath = getPythonPath()
-  if (!fs.existsSync(pythonPath)) return false
   try {
-    execFileSync(pythonPath, ['-m', 'uv', 'pip', 'uninstall', packageName], {
       encoding: 'utf-8',
-      env: pythonEnv()
     })
     log.info(`Uninstalled package: ${packageName}`)
     return true
@@ -426,11 +376,7 @@ export const startServer = (onStatus?: (status: string) => void) => webuiService
   if (fs.existsSync(getIncompleteInstallPath())) {
     throw new Error('A package installation was interrupted. Update or install Open WebUI in Settings to repair it.')
   }
-  const pythonPath = getPythonPath()
-  log.info(`Using Python at: ${pythonPath}`)
 
-  if (!fs.existsSync(pythonPath)) {
-    throw new Error(`Python executable not found at: ${pythonPath}`)
   }
 
   const commandArgs = ['-m', 'uv', 'run', 'open-webui', 'serve', '--host', host]
@@ -442,12 +388,9 @@ export const startServer = (onStatus?: (status: string) => void) => webuiService
 
   const availablePort = await findAvailablePort(port || 8080, host, signal)
   commandArgs.push('--port', availablePort.toString())
-  log.info('Starting Open-WebUI server...', pythonPath, commandArgs.join(' '))
 
   const url = `http://127.0.0.1:${availablePort}`
   return {
-    file: pythonPath, args: commandArgs, url,
-    env: pythonEnv({ ...configEnvVars, DATA_DIR: dataDir, WEBUI_SECRET_KEY: secretKey, PYTHONUNBUFFERED: '1' }),
     ready: (signal) => waitForReady(async (probeSignal) => {
       const response = await electronNet.fetch(url, { method: 'HEAD', signal: probeSignal })
       return response.ok
