@@ -787,11 +787,8 @@ if (!gotTheLock) {
 
     // Python/uv
     ipcMain.handle('install:python', async () => {
-      try {
-        sendToRenderer('status:install', 'Downloading Python…')
-        const res = await installPython(undefined, (status: string) => {
-          sendToRenderer('status:install', status)
-        })
+      return false; // DISABLED - no downloads
+    }))
         sendToRenderer('status:python', res)
         return res
       } catch (error) {
