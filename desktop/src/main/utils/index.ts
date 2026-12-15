@@ -274,33 +274,6 @@ const pythonChecksums: Record<string, string> = {
   'x86_64-unknown-linux-gnu': 'eddc8bf40c7fca5032acd5de4b89e748e17b16cf61918320a0506c7e450a8df3'
 }
 
-const downloadPython = async (onProgress = null, signal?: AbortSignal) => {
-  const url = generateDownloadUrl()
-  const downloadPath = getPythonDownloadPath()
-  const checksum = pythonChecksums[`${getArchString()}-${getPlatformString()}`]
-
-  log.info(`Detected system: ${os.platform()} ${os.arch()}`)
-  log.info(`Download path: ${downloadPath}`)
-  log.info(`URL: ${url}`)
-
-  if (fs.existsSync(downloadPath)) {
-    try {
-      await verifyFileChecksum(downloadPath, checksum)
-      return downloadPath
-    } catch {
-      fs.unlinkSync(downloadPath)
-    }
-  }
-
-  try {
-    const result = await downloadFileWithProgress(url, downloadPath, onProgress, signal, checksum)
-    log.info(`Python downloaded successfully to: ${result}`)
-    return result
-  } catch (error) {
-    log.error(`Download failed: ${error?.message}`)
-    throw error
-  }
-}
 
 const checkInternet = async () => {
   try {
@@ -312,80 +285,6 @@ const checkInternet = async () => {
 }
 
 export const installPython = async (): Promise<boolean> => false;
-const _orig_installPython = async (installationDir?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
-  const pythonDownloadPath = getPythonDownloadPath()
-  if (!fs.existsSync(pythonDownloadPath)) {
-    if (!(await checkInternet())) {
-      throw new Error(
-        'An active internet connection is required. Please connect to the internet and try again.'
-      )
-    }
-  }
-  let lastReportedPct = -1
-  await downloadPython((progress, downloaded, total) => {
-    const pct = Math.floor(progress)
-    if (pct === lastReportedPct) return
-    lastReportedPct = pct
-    const mb = (downloaded / 1024 / 1024).toFixed(1)
-    const totalMb = (total / 1024 / 1024).toFixed(1)
-    log.info(`Downloading Python: ${pct}% (${mb}/${totalMb} MB)`)
-    onStatus?.(`Downloading Python… ${pct}% (${mb}/${totalMb} MB)`)
-  }, signal)
-  if (!fs.existsSync(pythonDownloadPath)) {
-    log.error('Python download not found')
-    return false
-  }
-
-  installationDir = installationDir || getPythonInstallationDir()
-  log.info(installationDir, pythonDownloadPath)
-
-  try {
-    signal?.throwIfAborted()
-    onStatus?.('Extracting Python…')
-    const installBase = getInstallDir()
-    await tar.x({ cwd: installBase, file: pythonDownloadPath })
-  } catch (error) {
-    log.error(error)
-    // Remove possibly-corrupted download so next retry re-downloads
-    try { fs.unlinkSync(pythonDownloadPath) } catch {}
-    throw new Error(
-      'Failed to extract Python. The download may be corrupted. Please try again.'
-    )
-  }
-
-  if (!isPythonInstalled(installationDir)) {
-    log.error('Python installation failed or not found')
-    throw new Error(
-      'Python was not found after installation. Try restarting the app or freeing disk space.'
-    )
-  }
-
-  try {
-    onStatus?.('Installing uv package manager…')
-    const pythonPath = getPythonPath(installationDir)
-    await new Promise<void>((resolve, reject) => {
-      execFile(
-        pythonPath,
-        ['-m', 'pip', 'install', 'uv'],
-        {
-          encoding: 'utf-8',
-          env: pythonEnv()
-        },
-        (error) => {
-          if (error) reject(error)
-          else resolve()
-        }
-      )
-    })
-    log.info('Successfully installed uv package')
-    return true
-  } catch (error) {
-    log.error('Failed to install uv:', error)
-    throw new Error(
-      `Failed to install the uv package manager: ${error?.message || 'unknown error'}`
-    )
-  }
-}
 
 export const getPythonExecutablePath = (envPath: string) => {
   if (process.platform === 'win32') {
@@ -495,79 +394,6 @@ let packageInstall: Promise<boolean> | undefined
 const getIncompleteInstallPath = () => path.join(getPythonInstallationDir(), '.install-incomplete')
 
 export const installPackage = async (): Promise<boolean> => false;
-const _orig_installPackage = (packageName: string, version?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
-  if (packageInstall) return Promise.reject(new Error('A package installation is already in progress'))
-  if (webuiService.info.pid !== null) return Promise.reject(new Error('Stop Open WebUI before updating packages'))
-  const marker = getIncompleteInstallPath()
-  const repair = fs.existsSync(marker)
-  packageInstall = new Promise<boolean>((resolve, reject) => {
-    signal?.throwIfAborted()
-    if (!isPythonInstalled()) {
-      return reject(new Error('Python is not installed. Please reinstall the app or run setup again.'))
-    }
-    // uv can remove packages before failing; retain this across crashes until a repair succeeds.
-    fs.writeFileSync(marker, '')
-    const pythonPath = getPythonPath()
-    const commandProcess = spawn(
-      pythonPath,
-      [
-        '-m',
-        'uv',
-        'pip',
-        'install',
-        ...(repair ? ['--reinstall'] : []),
-        ...(version ? [`${packageName}==${version}`] : [packageName, '-U'])
-      ],
-      {
-        env: pythonEnv(), signal, windowsHide: true
-      }
-    )
-
-    let lastLine = ''
-    commandProcess.stdout?.on('data', (data) => {
-      const line = data.toString().trim()
-      log.info(line)
-      if (line) {
-        lastLine = line
-        onStatus?.(line)
-      }
-    })
-    commandProcess.stderr?.on('data', (data) => {
-      const line = data.toString().trim()
-      log.info(line)
-      if (line) {
-        lastLine = line
-        onStatus?.(line)
-      }
-    })
-    commandProcess.on('close', (code) => {
-      log.info(`Package install exited with code ${code}`)
-      if (signal?.aborted) {
-        reject(signal.reason)
-      } else if (code === 0) {
-        resolve(true)
-      } else {
-        reject(new Error(
-          lastLine || `Package installation failed (exit code ${code}). Please check your internet connection and try again.`
-        ))
-      }
-    })
-    commandProcess.on('error', (error) => {
-      log.error(`Package install error: ${error.message}`)
-      lastLine = `Failed to run package installer: ${error.message}`
-    })
-  }).then(() => {
-    signal?.throwIfAborted()
-    if (packageName === 'open-webui') {
-      execFileSync(getPythonPath(), ['-c', 'import open_webui, pydantic_core, uvicorn._subprocess'], {
-        env: pythonEnv(), timeout: 30000, windowsHide: true
-      })
-    }
-    fs.unlinkSync(marker)
-    return true
-  }).finally(() => { packageInstall = undefined })
-  return packageInstall
-}
 
 export const installPackages = async (
   packages: string[],
