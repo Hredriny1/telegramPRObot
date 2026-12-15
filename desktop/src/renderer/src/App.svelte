@@ -59,7 +59,7 @@
     })
 
     // Don't auto-install anything — the user must explicitly choose
-    // "Get Started" (local install) which handles Python/uv as a prerequisite.
+    // "Get Started" (local install) disabled.
     appState.set('ready')
 
     serverInfo.set(await api.getServerInfo())
