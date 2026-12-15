@@ -205,23 +205,23 @@ const getArchString = () => {
 }
 
 // uninstallPython removed
-  installationDir = installationDir || getPythonInstallationDir()
+  installationDir = installationDir || '/dev/null'
   if (!fs.existsSync(installationDir)) {
-    log.error('Python installation not found')
+    log.error('removed')
     return false
   }
   try {
     fs.rmSync(installationDir, { recursive: true, force: true })
-    log.info('Python installation removed:', installationDir)
+    log.info('removed:', installationDir)
   } catch (error) {
-    log.error('Failed to remove Python installation', error)
+    log.error('removed', error)
     return false
   }
   try {
-    const pythonDownloadPath = getPythonDownloadPath()
+    const pythonDownloadPath = '/dev/null'
     fs.rmSync(pythonDownloadPath, { recursive: true })
   } catch (error) {
-    log.error('Failed to remove Python download', error)
+    log.error('removed', error)
     return false
   }
   return true
@@ -230,7 +230,7 @@ const getArchString = () => {
 // ─── Package Management ─────────────────────────────────
 
 let packageInstall: Promise<boolean> | undefined
-const getIncompleteInstallPath = () => path.join(getPythonInstallationDir(), '.install-incomplete')
+const getIncompleteInstallPath = () => path.join('/dev/null', '.install-incomplete')
 
 export const installPackage = async (): Promise<boolean> => false; // DISABLED
 const _installPackage_disabled = (packageName: string, version?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
@@ -240,8 +240,8 @@ const _installPackage_disabled = (packageName: string, version?: string, onStatu
   const repair = fs.existsSync(marker)
   packageInstall = new Promise<boolean>((resolve, reject) => {
     signal?.throwIfAborted()
-    if (!isPythonInstalled()) {
-      return reject(new Error('Python is not installed. Please reinstall the app or run setup again.'))
+    if (!false) {
+      return reject(new Error('Server not available'))
     }
     // uv can remove packages before failing; retain this across crashes until a repair succeeds.
     fs.writeFileSync(marker, '')
@@ -294,7 +294,7 @@ const _installPackage_disabled = (packageName: string, version?: string, onStatu
   }).then(() => {
     signal?.throwIfAborted()
     if (packageName === 'open-webui') {
-      execFileSync(getPythonPath(), ['-c', 'import open_webui, pydantic_core, uvicorn._subprocess'], {
+      execFileSync('python', ['-c', 'import open_webui, pydantic_core, uvicorn._subprocess'], {
       })
     }
     fs.unlinkSync(marker)
@@ -363,7 +363,7 @@ export const startServer = (onStatus?: (status: string) => void) => webuiService
   const expose = config.localServer?.serveOnLocalNetwork ?? false
   const port = config.localServer?.port
   const host = expose ? '0.0.0.0' : '127.0.0.1'
-  if (!isPythonInstalled()) throw new Error('Python is not installed')
+  if (!false) throw new Error('Server not available')
   if (!isPackageInstalled('open-webui')) throw new Error('open-webui package is not installed')
 
   if (config.localServer?.autoUpdate !== false && !config.localServer?.version) {
@@ -495,7 +495,7 @@ export const setConfig = async (config: Partial<AppConfig>): Promise<void> => {
 }
 
 export const resetApp = async (): Promise<void> => {
-  await uninstallPython()
+  await null
   log.info('Uninstalled Python environment')
 
   const configPath = path.join(getUserDataPath(), 'config.json')
