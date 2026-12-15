@@ -187,13 +187,6 @@ const getArchString = () => {
   return archMap[os.arch()] || 'x86_64'
 }
 
-const generateDownloadUrl = () => {
-  const baseUrl = 'https://github.com/astral-sh/python-build-standalone/releases/download'
-  const releaseDate = '20260310'
-  const pythonVersion = '3.12.13'
-  const archString = getArchString()
-  const platformString = getPlatformString()
-  const filename = `cpython-${pythonVersion}+${releaseDate}-${archString}-${platformString}-install_only.tar.gz`
   return `${baseUrl}/${releaseDate}/${filename}`
 }
 
