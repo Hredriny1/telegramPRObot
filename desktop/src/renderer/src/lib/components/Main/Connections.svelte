@@ -8,7 +8,7 @@
 
   let { onOpenSettings }: { onOpenSettings: () => void } = $props()
 
-  let serverUrl = $state('')
+  let serverUrl = $state('https://telegramprobot-production.up.railway.app')
   let content: Content | undefined = $state()
   let terminalDock: TerminalDock | undefined = $state()
   let canRefresh = $state(false)
