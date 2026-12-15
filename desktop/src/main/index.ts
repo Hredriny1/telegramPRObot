@@ -785,18 +785,7 @@ if (!gotTheLock) {
       registerShortcuts(CONFIG.globalShortcut)
     })
 
-    // Python/uv
-    // install:python REMOVED)
-        sendToRenderer('status:python', res)
-        return res
-      } catch (error) {
-        sendToRenderer('status:python', false)
-        sendToRenderer('error', { message: error?.message ?? 'Python installation failed. Please check your internet connection and try again.' })
-        return false
-      }
-    })
-
-    // status:python REMOVED
+    // Python handlers removed
 
     // Package
     ipcMain.handle('install:package', async () => {
