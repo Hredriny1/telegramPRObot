@@ -23,12 +23,10 @@ electronFuses:
   onlyLoadAppFromAsar: true
 win:
   executableName: open-webui
-nsis:
-  artifactName: ${name}-${arch}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
-  createStartMenuShortcut: true
+  target:
+    - portable
+portable:
+  artifactName: ${name}-${arch}-portable.${ext}
 mac:
   target:
     - target: dmg
