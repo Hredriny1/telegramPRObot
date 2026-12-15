@@ -812,6 +812,7 @@ if (!gotTheLock) {
         const owuiVersion = CONFIG?.localServer?.version || undefined
 
         await webuiService.stop()
+        return false; // DISABLED
         sendToRenderer('status:install', 'Installing Open WebUI…')
         await installPackage('open-webui', owuiVersion, (status: string) => {
           sendToRenderer('status:install', status)
