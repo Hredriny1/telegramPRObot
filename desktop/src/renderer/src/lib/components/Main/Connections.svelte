@@ -60,11 +60,12 @@
     }
   }
 
-  const startInstall = async (options?: {
+  const startInstall = async (_options?: {
     installLlamaCpp?: boolean
     installOllama?: boolean
     installDir?: string
   }): Promise<void> => {
+    return; // DISABLED
     if (installPhase === 'working') return
     installPhase = 'working'
     installError = ''
