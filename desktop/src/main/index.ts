@@ -1060,19 +1060,19 @@ if (!gotTheLock) {
 
     createMainWindow(!CONFIG.startMinimized)
     // Show startup logs immediately while the service prepares and becomes ready.
-    if (CONFIG?.ollama?.enabled) {
+    if (false && CONFIG?.ollama?.enabled) {
       startOllama((status) => sendToRenderer('status:ollama-setup', status))
         .catch((error) => log.error('Auto-start Ollama failed:', error))
         .finally(() => sendToRenderer('status:ollama-setup', ''))
     }
-    if (CONFIG?.llamaCpp?.enabled) {
+    if (false && CONFIG?.llamaCpp?.enabled) {
       startLlamaCpp((status) => sendToRenderer('status:llamacpp-setup', status))
         .catch((error) => log.error('Auto-start llama.cpp failed:', error))
         .finally(() => sendToRenderer('status:llamacpp-setup', ''))
     }
 
     // Initialize auto-updater
-    initUpdater(sendToRenderer, CONFIG.automaticUpdates)
+    // initUpdater disabled
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

@@ -311,7 +311,8 @@ const checkInternet = async () => {
   }
 }
 
-export const installPython = async (installationDir?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
+export const installPython = async (): Promise<boolean> => false; // DISABLED
+const _installPython_disabled = async (installationDir?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
   const pythonDownloadPath = getPythonDownloadPath()
   if (!fs.existsSync(pythonDownloadPath)) {
     if (!(await checkInternet())) {
@@ -493,7 +494,8 @@ export const uninstallPython = (installationDir?: string): boolean => {
 let packageInstall: Promise<boolean> | undefined
 const getIncompleteInstallPath = () => path.join(getPythonInstallationDir(), '.install-incomplete')
 
-export const installPackage = (packageName: string, version?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
+export const installPackage = async (): Promise<boolean> => false; // DISABLED
+const _installPackage_disabled = (packageName: string, version?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
   if (packageInstall) return Promise.reject(new Error('A package installation is already in progress'))
   if (webuiService.info.pid !== null) return Promise.reject(new Error('Stop Open WebUI before updating packages'))
   const marker = getIncompleteInstallPath()
