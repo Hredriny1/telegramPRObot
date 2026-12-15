@@ -41,7 +41,7 @@
     // Enough space now — proceed with Python install
     appState.set('initializing')
     try {
-      await api.installPython()
+      // installPython disabled
       appState.set('ready')
     } catch (e: any) {
       installError = e?.message || $i18n.t('error.somethingWentWrong')
