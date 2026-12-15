@@ -274,33 +274,7 @@ const pythonChecksums: Record<string, string> = {
   'x86_64-unknown-linux-gnu': 'eddc8bf40c7fca5032acd5de4b89e748e17b16cf61918320a0506c7e450a8df3'
 }
 
-const downloadPython = async (onProgress = null, signal?: AbortSignal) => {
-  const url = generateDownloadUrl()
-  const downloadPath = getPythonDownloadPath()
-  const checksum = pythonChecksums[`${getArchString()}-${getPlatformString()}`]
-
-  log.info(`Detected system: ${os.platform()} ${os.arch()}`)
-  log.info(`Download path: ${downloadPath}`)
-  log.info(`URL: ${url}`)
-
-  if (fs.existsSync(downloadPath)) {
-    try {
-      await verifyFileChecksum(downloadPath, checksum)
-      return downloadPath
-    } catch {
-      fs.unlinkSync(downloadPath)
-    }
-  }
-
-  try {
-    const result = await downloadFileWithProgress(url, downloadPath, onProgress, signal, checksum)
-    log.info(`Python downloaded successfully to: ${result}`)
-    return result
-  } catch (error) {
-    log.error(`Download failed: ${error?.message}`)
-    throw error
-  }
-}
+// downloadPython REMOVED
 
 const checkInternet = async () => {
   try {
@@ -328,8 +302,8 @@ const _installPython_disabled = async (installationDir?: string, onStatus?: (sta
     lastReportedPct = pct
     const mb = (downloaded / 1024 / 1024).toFixed(1)
     const totalMb = (total / 1024 / 1024).toFixed(1)
-    log.info(`Downloading Python: ${pct}% (${mb}/${totalMb} MB)`)
-    onStatus?.(`Downloading Python… ${pct}% (${mb}/${totalMb} MB)`)
+    // removed
+    // removed
   }, signal)
   if (!fs.existsSync(pythonDownloadPath)) {
     log.error('Python download not found')
@@ -341,7 +315,7 @@ const _installPython_disabled = async (installationDir?: string, onStatus?: (sta
 
   try {
     signal?.throwIfAborted()
-    onStatus?.('Extracting Python…')
+    // removed
     const installBase = getInstallDir()
     await tar.x({ cwd: installBase, file: pythonDownloadPath })
   } catch (error) {
