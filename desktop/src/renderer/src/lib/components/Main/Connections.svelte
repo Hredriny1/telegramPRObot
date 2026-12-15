@@ -8,7 +8,8 @@
 
   let { onOpenSettings }: { onOpenSettings: () => void } = $props()
 
-  let serverUrl = $state('https://telegramprobot-production.up.railway.app')
+  const remoteWebUIUrl = 'https://telegramprobot-production.up.railway.app'
+  let serverUrl = $state(remoteWebUIUrl)
   let content: Content | undefined = $state()
   let terminalDock: TerminalDock | undefined = $state()
   let canRefresh = $state(false)
@@ -33,31 +34,10 @@
   let ollamaInfo = $state<(ServiceInfo & { binaryPath: string | null }) | null>(null)
   let ollamaSetupStatus = $state('')
 
-  const openWebUI = async (restart = false): Promise<boolean> => {
-    if (connecting) return false
-    connecting = true
+  const openWebUI = async (_restart = false): Promise<boolean> => {
     launchError = ''
-    try {
-      let result: { url?: string | null } | null
-      if (restart) {
-        serverUrl = ''
-        result = (await window.electronAPI.restartServer())
-          ? await window.electronAPI.getServerInfo()
-          : null
-      } else result = await window.electronAPI.openLocalWebUI()
-      if (!result?.url) {
-        const info = await window.electronAPI.getServerInfo()
-        if (info.status === 'stopped' && !restart) return false
-        throw new Error(info.error || $i18n.t('error.serverStartFailed'))
-      }
-      serverUrl = result.url
-      return true
-    } catch (error) {
-      launchError = error instanceof Error ? error.message : String(error)
-      return false
-    } finally {
-      connecting = false
-    }
+    serverUrl = remoteWebUIUrl
+    return true
   }
 
   const startInstall = async (_options?: {
@@ -111,10 +91,6 @@
 
   onMount(() => {
     const unsubscribe = window.electronAPI.onData((event) => {
-      if (['server:open', 'server:ready'].includes(event.type) && event.data?.url)
-        serverUrl = event.data.url
-      if (event.type === 'server:info' && ['stopped', 'failed'].includes(event.data?.status))
-        serverUrl = ''
       if (event.type === 'ollama:info') ollamaInfo = event.data
       if (event.type === 'status:ollama-setup') ollamaSetupStatus = event.data ?? ''
       if (event.type === 'llamacpp:info') {
@@ -125,7 +101,6 @@
       if (event.type === 'status:install') installStatus = event.data ?? ''
       if (event.type === 'packages:changed') {
         localInstalled = !!event.data?.['open-webui']
-        if (!localInstalled) serverUrl = ''
       }
     })
     let disposed = false

@@ -350,7 +350,7 @@ const updateTray = () => {
       label: 'Open WebUI',
       click: async () => {
         showMainWindow()
-        const result = await openLocalWebUI()
+        const result = await openRemoteWebUI()
         if (result) sendToRenderer('server:open', result)
       }
     },
@@ -383,12 +383,8 @@ const updateTray = () => {
   tray?.setContextMenu(trayMenu)
 }
 
-// Launch only the managed local installation; legacy saved server URLs are never used.
-const openLocalWebUI = async () => {
-  if (!isPackageInstalled('open-webui')) return null
-  if (!await startServerHandler()) return null
-  return { url: webuiService.info.url }
-}
+const remoteWebUIUrl = 'https://telegramprobot-production.up.railway.app'
+const openRemoteWebUI = async () => ({ url: remoteWebUIUrl })
 
 // ─── Server Lifecycle ───────────────────────────────────
 
@@ -830,7 +826,7 @@ if (!gotTheLock) {
       attachTerminal(service, event.sender, connectionId)
     })
 
-    ipcMain.handle('server:open', () => openLocalWebUI())
+    ipcMain.handle('server:open', () => openRemoteWebUI())
 
     // Updater
     ipcMain.handle('updater:state', () => getUpdateState())

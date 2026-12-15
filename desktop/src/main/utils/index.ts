@@ -167,29 +167,6 @@ export const findAvailablePort = async (
   throw new Error('No available ports found')
 }
 
-// ─── Python Download & Install ──────────────────────────
-
-const getPlatformString = () => {
-  const platformMap = {
-    darwin: 'apple-darwin',
-    win32: 'pc-windows-msvc',
-    linux: 'unknown-linux-gnu'
-  }
-  return platformMap[os.platform()] || 'unknown-linux-gnu'
-}
-
-const getArchString = () => {
-  const archMap = {
-    x64: 'x86_64',
-    arm64: 'aarch64',
-    ia32: 'i686'
-  }
-  return archMap[os.arch()] || 'x86_64'
-}
-
-  return `${baseUrl}/${releaseDate}/${filename}`
-}
-
 export const verifyFileChecksum = async (filename: string, sha256: string): Promise<void> => {
   if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256)) {
     throw new Error('Missing or invalid SHA-256 checksum')
