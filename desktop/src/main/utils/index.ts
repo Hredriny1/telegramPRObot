@@ -167,7 +167,8 @@ export const findAvailablePort = async (
   throw new Error('No available ports found')
 }
 
-// ─── Python Download & Install ──────────────────────────
+// Python download section removed
+
 
 const getPlatformString = () => {
   const platformMap = {
@@ -249,9 +250,6 @@ export const downloadFileWithProgress = async (
   }
 }
 
-export const getPythonDownloadPath = (): string => {
-  return path.join(getUserDataPath(), 'python.tar.gz')
-}
 
 export const getPythonInstallationDir = (): string => {
   const pythonDir = path.join(getInstallDir(), 'python')
@@ -286,80 +284,7 @@ const checkInternet = async () => {
 }
 
 export const installPython = async (): Promise<boolean> => false; // DISABLED
-const _installPython_disabled = async (installationDir?: string, onStatus?: (status: string) => void, signal?: AbortSignal): Promise<boolean> => {
-  const pythonDownloadPath = getPythonDownloadPath()
-  if (!fs.existsSync(pythonDownloadPath)) {
-    if (!(await checkInternet())) {
-      throw new Error(
-        'An active internet connection is required. Please connect to the internet and try again.'
-      )
-    }
-  }
-  let lastReportedPct = -1
-  await downloadPython((progress, downloaded, total) => {
-    const pct = Math.floor(progress)
-    if (pct === lastReportedPct) return
-    lastReportedPct = pct
-    const mb = (downloaded / 1024 / 1024).toFixed(1)
-    const totalMb = (total / 1024 / 1024).toFixed(1)
-    // removed
-    // removed
-  }, signal)
-  if (!fs.existsSync(pythonDownloadPath)) {
-    log.error('Python download not found')
-    return false
-  }
-
-  installationDir = installationDir || getPythonInstallationDir()
-  log.info(installationDir, pythonDownloadPath)
-
-  try {
-    signal?.throwIfAborted()
-    // removed
-    const installBase = getInstallDir()
-    await tar.x({ cwd: installBase, file: pythonDownloadPath })
-  } catch (error) {
-    log.error(error)
-    // Remove possibly-corrupted download so next retry re-downloads
-    try { fs.unlinkSync(pythonDownloadPath) } catch {}
-    throw new Error(
-      'Failed to extract Python. The download may be corrupted. Please try again.'
-    )
-  }
-
-  if (!isPythonInstalled(installationDir)) {
-    log.error('Python installation failed or not found')
-    throw new Error(
-      'Python was not found after installation. Try restarting the app or freeing disk space.'
-    )
-  }
-
-  try {
-    onStatus?.('Installing uv package manager…')
-    const pythonPath = getPythonPath(installationDir)
-    await new Promise<void>((resolve, reject) => {
-      execFile(
-        pythonPath,
-        ['-m', 'pip', 'install', 'uv'],
-        {
-          encoding: 'utf-8',
-          env: pythonEnv()
-        },
-        (error) => {
-          if (error) reject(error)
-          else resolve()
-        }
-      )
-    })
-    log.info('Successfully installed uv package')
-    return true
-  } catch (error) {
-    log.error('Failed to install uv:', error)
-    throw new Error(
-      `Failed to install the uv package manager: ${error?.message || 'unknown error'}`
-    )
-  }
-}
+// _installPython_disabled REMOVED
 
 export const getPythonExecutablePath = (envPath: string) => {
   if (process.platform === 'win32') {
