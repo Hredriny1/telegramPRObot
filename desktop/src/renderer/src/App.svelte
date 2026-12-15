@@ -4,7 +4,9 @@
   import { appInfo, config, serverInfo, appState, desktopUpdate } from './lib/stores'
 
   import Main from './lib/components/Main.svelte'
+  import AuthScreen from './lib/components/AuthScreen.svelte'
 
+  let showAuth = $state(true)
   let unsubscribe: (() => void) | undefined
   let themeMediaQuery: MediaQueryList
   let themeChangeHandler: ((e: MediaQueryListEvent) => void) | null = null
@@ -72,5 +74,12 @@
 </script>
 
 <main class="w-full h-full bg-[#f5f5f7] dark:bg-[#0a0a0a]">
-  <Main />
+  {#if showAuth}
+    <AuthScreen
+      onSkip={() => showAuth = false}
+      onLogin={() => showAuth = false}
+    />
+  {:else}
+    <Main />
+  {/if}
 </main>
