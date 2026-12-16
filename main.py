@@ -1302,7 +1302,7 @@ async def maintenance_watchdog(bot_instance):
 
 async def main():
     global bot
-    session = AiohttpSession(limit=50)  # Direct API, no proxy
+    session = AiohttpSession(api=TelegramAPIServer.from_base(TELEGRAM_PROXY_URL), limit=50)
     bot = Bot(token=BOT_TOKEN, session=session, request_timeout=15)
     dp = Dispatcher()
 
