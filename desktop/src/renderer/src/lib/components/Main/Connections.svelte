@@ -8,8 +8,8 @@
 
   let { onOpenSettings }: { onOpenSettings: () => void } = $props()
 
-  const remoteWebUIUrl = 'https://telegramprobot-production.up.railway.app'
-  let serverUrl = $state(remoteWebUIUrl)
+  const remoteWebUIUrl = ''  // Local mode
+  let serverUrl = $state('')  // Empty = local UI
   let content: Content | undefined = $state()
   let terminalDock: TerminalDock | undefined = $state()
   let canRefresh = $state(false)
