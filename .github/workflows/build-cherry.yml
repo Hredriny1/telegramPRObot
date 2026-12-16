@@ -1,0 +1,41 @@
+name: Build Cherry Studio
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Cherry Studio
+        uses: actions/checkout@v4
+        with:
+          repository: CherryHQ/cherry-studio
+          path: cherry
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
+      - name: Install
+        working-directory: cherry
+        run: pnpm install
+
+      - name: Build portable
+        working-directory: cherry
+        run: pnpm run build:win:x64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: CherryStudio-portable
+          path: cherry/dist/*.exe
+          if-no-files-found: warn

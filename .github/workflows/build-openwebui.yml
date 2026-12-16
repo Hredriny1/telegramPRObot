@@ -1,0 +1,71 @@
+name: Build Open WebUI Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-openwebui.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenWebUI-Desktop
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+
+      - name: Publish latest EXE release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          $tag = 'desktop-latest'
+          $tagRef = "repos/$env:REPOSITORY/git/ref/tags/$tag"
+          gh api $tagRef *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh api --method PATCH "repos/$env:REPOSITORY/git/refs/tags/$tag" -f sha="$env:COMMIT_SHA" -F force=true | Out-Null
+          } else {
+            gh api --method POST "repos/$env:REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$env:COMMIT_SHA" | Out-Null
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to update the desktop-latest tag.' }
+
+          gh release view $tag --repo $env:REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag --repo $env:REPOSITORY --title 'Open WebUI Desktop (latest)' --notes "Built from commit $env:COMMIT_SHA." --latest
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to update the latest desktop release.' }
+            gh release upload $tag dist/*.exe --repo $env:REPOSITORY --clobber
+          } else {
+            gh release create $tag dist/*.exe --repo $env:REPOSITORY --title 'Open WebUI Desktop (latest)' --notes "Built from commit $env:COMMIT_SHA." --latest
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the latest desktop EXE.' }
