@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from collections import OrderedDict
 
 import aiohttp
+from aiohttp import web as aiohttp_web
 import aiomysql
 from aiogram import Bot, Dispatcher
 from aiogram.types import Message, BusinessConnection, BusinessMessagesDeleted
@@ -1296,12 +1297,35 @@ async def maintenance_watchdog(bot_instance):
             logger.error("maintenance_watchdog: %s", e)
         await asyncio.sleep(30)
 
+
+# ============================================================
+# HTTP API
+# ============================================================
+async def handle_health(request):
+    return aiohttp_web.json_response({"status": "ok", "bot": "running"})
+
+async def handle_ping(request):
+    return aiohttp_web.json_response({"pong": True, "time": time.time()})
+
+async def start_http_server():
+    app = aiohttp_web.Application()
+    app.router.add_get("/health", handle_health)
+    app.router.add_get("/ping", handle_ping)
+    app.router.add_get("/", handle_health)
+    runner = aiohttp_web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", "8080"))
+    site = aiohttp_web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+    logger.info("HTTP API on port %s", port)
+
 # ============================================================
 # ЗАПУСК
 # ============================================================
 
 async def main():
     global bot
+    await start_http_server()
     session = AiohttpSession(api=TelegramAPIServer.from_base(TELEGRAM_PROXY_URL), limit=50)
     bot = Bot(token=BOT_TOKEN, session=session, request_timeout=15)
     dp = Dispatcher()
