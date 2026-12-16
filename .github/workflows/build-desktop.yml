@@ -15,6 +15,11 @@ jobs:
       run:
         working-directory: desktop
     steps:
+      # Keep LF line endings on Windows: CRLF breaks the files in desktop/patches.
+      - name: Keep LF line endings
+        working-directory: .
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
 
       # pnpm version comes from "packageManager" in desktop/package.json,
