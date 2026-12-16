@@ -53,3 +53,40 @@ jobs:
           name: CherryStudio
           path: D:\cs\dist\*.exe
           if-no-files-found: error
+
+      # Start the packaged app once and report whether its window appears,
+      # so a build that compiles but does not start is caught here.
+      - name: Smoke test (does the window open?)
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem D:\cs\dist\win-unpacked\*.exe | Where-Object { $_.Name -notmatch 'elevate' } | Select-Object -First 1
+          if (-not $exe) { Write-Host "no unpacked exe"; exit 0 }
+          Write-Host "launching $($exe.FullName)"
+          $env:ELECTRON_ENABLE_LOGGING = '1'
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          Start-Process -FilePath $exe.FullName -RedirectStandardOutput D:\cs-out.txt -RedirectStandardError D:\cs-err.txt
+          $shown = $false
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep -Seconds 1
+            $procs = Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue
+            if (-not $procs) { Write-Host "SMOKE: all processes exited after $([int]$sw.Elapsed.TotalSeconds)s"; break }
+            $w = $procs | Where-Object { $_.MainWindowHandle -ne 0 }
+            if ($w) { Write-Host "SMOKE: WINDOW after $([int]$sw.Elapsed.TotalSeconds)s title='$($w[0].MainWindowTitle)'"; $shown = $true; break }
+          }
+          if (-not $shown) { Write-Host "SMOKE: NO WINDOW" }
+          Start-Sleep -Seconds 20
+          $procs = Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue
+          Write-Host "SMOKE: processes alive: $(@($procs).Count)"
+          $procs | ForEach-Object { Write-Host "  pid=$($_.Id) hwnd=$($_.MainWindowHandle) title='$($_.MainWindowTitle)' mem=$([int]($_.WorkingSet64/1MB))MB" }
+          $procs | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Write-Host "=== stdout (tail) ==="; if (Test-Path D:\cs-out.txt) { Get-Content D:\cs-out.txt -Tail 150 }
+          Write-Host "=== stderr (tail) ==="; if (Test-Path D:\cs-err.txt) { Get-Content D:\cs-err.txt -Tail 150 }
+          Get-ChildItem $env:APPDATA -Directory -Filter "*herry*" -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "=== data dir $($_.FullName) ==="
+            Get-ChildItem $_.FullName -Recurse -File -Include *.log -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Host "--- $($_.FullName) ---"; Get-Content $_.FullName -Tail 150
+            }
+          }
+          if (-not $shown) { exit 1 }
