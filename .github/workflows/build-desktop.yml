@@ -11,13 +11,9 @@ on:
 jobs:
   build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
     steps:
       # Keep LF line endings on Windows: CRLF breaks the files in desktop/patches.
       - name: Keep LF line endings
-        working-directory: .
         run: git config --global core.autocrlf false
 
       - uses: actions/checkout@v4
@@ -33,10 +29,21 @@ jobs:
         with:
           node-version: 26
 
+      # Native modules (node-pty) exceed the Windows 260-character path limit
+      # under D:\a\<repo>\<repo>\desktop, so build from a short path.
+      # git init: the "prepare" script runs "git config" and needs a repository.
+      - name: Move sources to a short path
+        shell: pwsh
+        run: |
+          Move-Item -Path desktop -Destination D:\cs
+          git init -q D:\cs
+
       - name: Install
+        working-directory: D:\cs
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        working-directory: D:\cs
         run: pnpm run build:win:x64 --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -44,5 +51,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CherryStudio
-          path: desktop/dist/*.exe
+          path: D:\cs\dist\*.exe
           if-no-files-found: error
