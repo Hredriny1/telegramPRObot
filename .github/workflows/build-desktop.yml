@@ -23,14 +23,10 @@ jobs:
         with:
           version: 9
 
-      - name: Install build tools
-        run: npm install -g windows-build-tools
-
-      - name: Install deps
-        run: pnpm install --ignore-scripts
-
-      - name: Rebuild native
-        run: pnpm rebuild
+      - name: Install
+        run: pnpm install
+        env:
+          npm_config_msvs_version: 2022
 
       - name: Build portable
         run: pnpm run build:win:x64
