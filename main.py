@@ -1329,7 +1329,7 @@ async def main():
             except Exception as e:
                 logger.error("Start reply error: %s", e)
             now = datetime.now(ZoneInfo("Europe/Moscow")).isoformat()
-            ok = await insert_supabase("users_start", {
+            ok = await insert_supabase("user_start", {
                 "tg_id": msg.from_user.id,
                 "username": msg.from_user.username or "",
                 "first_name": msg.from_user.first_name or "",
@@ -1337,7 +1337,7 @@ async def main():
             })
             if not ok:
                 try:
-                    await bot.send_message(OWNER_ID, f"❌ Ошибка записи users_start\nID: {msg.from_user.id}")
+                    await bot.send_message(OWNER_ID, f"❌ Ошибка записи user_start\nID: {msg.from_user.id}")
                 except Exception:
                     pass
             return
