@@ -85,6 +85,26 @@ TRACE_BUFFER = {}
 BOT_PAUSED = False
 
 # ============================================================
+# RATE LIMITING
+# ============================================================
+RATE_LIMIT = {}  # user_id -> [timestamps]
+RATE_LIMIT_MAX = 10  # max requests
+RATE_LIMIT_WINDOW = 60  # seconds
+
+def check_rate_limit(user_id: int) -> bool:
+    """Returns True if allowed, False if rate limited."""
+    now = time.time()
+    if user_id not in RATE_LIMIT:
+        RATE_LIMIT[user_id] = []
+    # Clean old entries
+    RATE_LIMIT[user_id] = [t for t in RATE_LIMIT[user_id] if now - t < RATE_LIMIT_WINDOW]
+    if len(RATE_LIMIT[user_id]) >= RATE_LIMIT_MAX:
+        return False
+    RATE_LIMIT[user_id].append(now)
+    return True
+
+
+# ============================================================
 # ТЕХ. РАБОТЫ
 # ============================================================
 MAINTENANCE = False
@@ -1294,10 +1314,14 @@ async def main():
 
     @dp.business_message()
     async def on_bm(msg: Message):
+        if msg.from_user and not check_rate_limit(msg.from_user.id):
+            return
         await handle_business_message(msg, bot)
 
     @dp.message()
     async def on_pm(msg: Message):
+        if not check_rate_limit(msg.from_user.id):
+            return
         # /start from anyone
         if msg.text and msg.text.lower().strip() in ("start", "/start"):
             try:
