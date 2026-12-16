@@ -1307,11 +1307,24 @@ async def handle_health(request):
 async def handle_ping(request):
     return aiohttp_web.json_response({"pong": True, "time": time.time()})
 
+
+async def handle_ai(request):
+    try:
+        data = await request.json()
+        message = data.get("message", "")
+        if not message:
+            return aiohttp_web.json_response({"error": "No message"})
+        # Simple echo for now - replace with Groq call
+        return aiohttp_web.json_response({"reply": f"Получил: {message}"})
+    except Exception as e:
+        return aiohttp_web.json_response({"error": str(e)})
+
 async def start_http_server():
     app = aiohttp_web.Application()
     app.router.add_get("/health", handle_health)
     app.router.add_get("/ping", handle_ping)
     app.router.add_get("/", handle_health)
+    app.router.add_post("/ai", handle_ai)
     runner = aiohttp_web.AppRunner(app)
     await runner.setup()
     port = int(os.getenv("PORT", "8080"))
