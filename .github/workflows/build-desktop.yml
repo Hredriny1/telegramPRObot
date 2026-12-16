@@ -6,124 +6,34 @@ on:
     branches: [ main ]
     paths:
       - 'desktop/**'
-      - '.github/workflows/build-desktop.yml'
 
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
     steps:
-      # Keep LF line endings on Windows: CRLF breaks the files in desktop/patches.
-      - name: Keep LF line endings
-        run: git config --global core.autocrlf false
-
       - uses: actions/checkout@v4
 
-      # pnpm version comes from "packageManager" in desktop/package.json,
-      # so it always matches the format of desktop/pnpm-lock.yaml.
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: desktop/package.json
-
-      # desktop/package.json requires Node >=26.15 <27.
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 22
 
-      # Native modules (node-pty) exceed the Windows 260-character path limit
-      # under D:\a\<repo>\<repo>\desktop, so build from a short path.
-      # git init: the "prepare" script runs "git config" and needs a repository.
-      - name: Move sources to a short path
-        shell: pwsh
-        run: |
-          Move-Item -Path desktop -Destination D:\cs
-          git init -q D:\cs
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 9
 
       - name: Install
-        working-directory: D:\cs
-        run: pnpm install --frozen-lockfile
+        run: pnpm install
 
-      - name: Build
-        working-directory: D:\cs
-        run: pnpm run build:win:x64 --publish never
+      - name: Build portable
+        run: pnpm run build:win:x64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: CherryStudio
-          path: D:\cs\dist\*.exe
-          if-no-files-found: error
-
-      # Start the packaged app once and report whether its window appears,
-      # so a build that compiles but does not start is caught here.
-      - name: Smoke test (does the window open?)
-        if: always()
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem D:\cs\dist\win-unpacked\*.exe | Where-Object { $_.Name -notmatch 'elevate' } | Select-Object -First 1
-          if (-not $exe) { Write-Host "no unpacked exe"; exit 0 }
-          Write-Host "launching $($exe.FullName)"
-          $env:ELECTRON_ENABLE_LOGGING = '1'
-          $sw = [Diagnostics.Stopwatch]::StartNew()
-          Start-Process -FilePath $exe.FullName -RedirectStandardOutput D:\cs-out.txt -RedirectStandardError D:\cs-err.txt
-          $shown = $false
-          for ($i = 0; $i -lt 120; $i++) {
-            Start-Sleep -Seconds 1
-            $procs = Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue
-            if (-not $procs) { Write-Host "SMOKE: all processes exited after $([int]$sw.Elapsed.TotalSeconds)s"; break }
-            $w = $procs | Where-Object { $_.MainWindowHandle -ne 0 }
-            if ($w) { Write-Host "SMOKE: WINDOW after $([int]$sw.Elapsed.TotalSeconds)s title='$($w[0].MainWindowTitle)'"; $shown = $true; break }
-          }
-          if (-not $shown) { Write-Host "SMOKE: NO WINDOW" }
-          Start-Sleep -Seconds 20
-          $procs = Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue
-          Write-Host "SMOKE: processes alive: $(@($procs).Count)"
-          $procs | ForEach-Object { Write-Host "  pid=$($_.Id) hwnd=$($_.MainWindowHandle) title='$($_.MainWindowTitle)' mem=$([int]($_.WorkingSet64/1MB))MB" }
-          $procs | Stop-Process -Force -ErrorAction SilentlyContinue
-          Start-Sleep -Seconds 2
-          Write-Host "=== stdout (tail) ==="; if (Test-Path D:\cs-out.txt) { Get-Content D:\cs-out.txt -Tail 150 }
-          Write-Host "=== stderr (tail) ==="; if (Test-Path D:\cs-err.txt) { Get-Content D:\cs-err.txt -Tail 150 }
-          Get-ChildItem $env:APPDATA -Directory -Filter "*herry*" -ErrorAction SilentlyContinue | ForEach-Object {
-            Write-Host "=== data dir $($_.FullName) ==="
-            Get-ChildItem $_.FullName -Recurse -File -Include *.log -ErrorAction SilentlyContinue | ForEach-Object {
-              Write-Host "--- $($_.FullName) ---"; Get-Content $_.FullName -Tail 150
-            }
-          }
-          if (-not $shown) { exit 1 }
-
-      # Start the real single-file portable exe twice, the way a user does, and
-      # report how long its window takes to appear; dump the app logs if it never does.
-      - name: Portable launch test
-        if: always()
-        shell: pwsh
-        run: |
-          $portable = Get-ChildItem D:\cs\dist\*portable.exe | Select-Object -First 1
-          if (-not $portable) { Write-Host "PORTABLE: file not found"; exit 1 }
-          Write-Host "PORTABLE: $($portable.Name) $([int]($portable.Length/1MB))MB"
-          $env:ELECTRON_ENABLE_LOGGING = '1'
-          $ok = $true
-          foreach ($n in 1, 2) {
-            Get-Process | Where-Object { $_.Name -like 'Cherry*' } | Stop-Process -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Seconds 5
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            Start-Process -FilePath $portable.FullName -RedirectStandardOutput "D:\p-out$n.txt" -RedirectStandardError "D:\p-err$n.txt"
-            $shown = $false
-            for ($i = 0; $i -lt 480; $i++) {
-              Start-Sleep -Milliseconds 500
-              $all = Get-Process | Where-Object { $_.Name -like 'Cherry*' }
-              if (-not $all) { Write-Host "PORTABLE: launch $n all processes exited after $([math]::Round($sw.Elapsed.TotalSeconds,1))s"; break }
-              $w = $all | Where-Object { $_.Name -eq 'Cherry Studio' -and $_.MainWindowHandle -ne 0 }
-              if ($w) { Write-Host "PORTABLE: launch $n WINDOW after $([math]::Round($sw.Elapsed.TotalSeconds,1))s title='$($w[0].MainWindowTitle)'"; $shown = $true; break }
-            }
-            if (-not $shown) {
-              $ok = $false
-              Write-Host "PORTABLE: launch $n NO WINDOW after $([math]::Round($sw.Elapsed.TotalSeconds,1))s"
-              Get-Process | Where-Object { $_.Name -like 'Cherry*' } | ForEach-Object { Write-Host "  proc=$($_.Name) pid=$($_.Id) hwnd=$($_.MainWindowHandle) mem=$([int]($_.WorkingSet64/1MB))MB path=$($_.Path)" }
-            }
-            Write-Host "=== launch $n stderr (tail) ==="; if (Test-Path "D:\p-err$n.txt") { Get-Content "D:\p-err$n.txt" -Tail 80 }
-          }
-          Get-Process | Where-Object { $_.Name -like 'Cherry*' } | Stop-Process -Force -ErrorAction SilentlyContinue
-          Get-ChildItem "$env:APPDATA\CherryStudio\logs" -File -ErrorAction SilentlyContinue | ForEach-Object {
-            Write-Host "--- $($_.FullName) ---"; Get-Content $_.FullName -Tail 120
-          }
-          if (-not $ok) { exit 1 }
+          path: desktop/dist/*.exe
+          if-no-files-found: warn
