@@ -12,6 +12,7 @@ electronLanguages:
   - de
 directories:
   buildResources: build
+asar: false
 
 protocols:
   - name: Cherry Studio
