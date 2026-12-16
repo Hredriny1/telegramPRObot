@@ -48,60 +48,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # electron-builder's portable exe unpacks the whole app into a new temp
-      # folder on every launch, so the window takes very long to appear.
-      # Replace it with a single-file launcher that unpacks once per build into
-      # %LOCALAPPDATA%\CherryStudioPortable and starts the app directly afterwards.
-      - name: Make fast portable exe
-        shell: pwsh
-        run: |
-          $portable = Get-ChildItem D:\cs\dist\*portable.exe | Select-Object -First 1
-          if (-not $portable) { throw "portable exe not found" }
-          $out = $portable.FullName
-          Remove-Item $out -Force
-          $nsi = @'
-          Unicode true
-          ManifestDPIAware true
-          RequestExecutionLevel user
-          SilentInstall silent
-          SetCompressor zlib
-          Name "Cherry Studio"
-          OutFile "${OUT}"
-          !ifdef ICON
-          Icon "${ICON}"
-          !endif
-          !include "FileFunc.nsh"
-          Section
-            StrCpy $INSTDIR "$LOCALAPPDATA\CherryStudioPortable\${BUILD_ID}"
-            IfFileExists "$INSTDIR\.ready" launch
-            Banner::show /NOUNLOAD "Cherry Studio: первый запуск, распаковка..."
-            RMDir /r "$LOCALAPPDATA\CherryStudioPortable"
-            SetOutPath "$INSTDIR"
-            File /r "${SRC}\*.*"
-            FileOpen $0 "$INSTDIR\.ready" w
-            FileClose $0
-            Banner::destroy
-          launch:
-            System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_DIR", t "$EXEDIR")'
-            System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_FILE", t "$EXEPATH")'
-            System::Call 'Kernel32::SetEnvironmentVariable(t "PORTABLE_EXECUTABLE_APP_FILENAME", t "Cherry Studio")'
-            SetOutPath "$EXEDIR"
-            ${GetParameters} $R0
-            Exec '"$INSTDIR\Cherry Studio.exe" $R0'
-          SectionEnd
-          '@
-          Set-Content -Path D:\portable.nsi -Value $nsi -Encoding utf8BOM
-          $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
-          if (-not $mk) { $mk = @("${env:ProgramFiles(x86)}\NSIS\makensis.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
-          if (-not $mk) { $mk = (Get-ChildItem "$env:LOCALAPPDATA\electron-builder\Cache\nsis" -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName }
-          if (-not $mk) { choco install nsis -y --no-progress; $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
-          Write-Host "makensis: $mk"
-          $a = @('/V2', '/DSRC=D:\cs\dist\win-unpacked', "/DOUT=$out", "/DBUILD_ID=$($env:GITHUB_SHA.Substring(0,8))")
-          if (Test-Path D:\cs\build\icon.ico) { $a += '/DICON=D:\cs\build\icon.ico' }
-          & $mk @a D:\portable.nsi
-          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
-          Write-Host "PORTABLE: $out $([int]((Get-Item $out).Length/1MB))MB"
-
       - uses: actions/upload-artifact@v4
         with:
           name: CherryStudio
@@ -145,22 +91,39 @@ jobs:
           }
           if (-not $shown) { exit 1 }
 
-      # Start the portable exe twice: the first launch unpacks, the second must be fast.
+      # Start the real single-file portable exe twice, the way a user does, and
+      # report how long its window takes to appear; dump the app logs if it never does.
       - name: Portable launch test
+        if: always()
         shell: pwsh
         run: |
           $portable = Get-ChildItem D:\cs\dist\*portable.exe | Select-Object -First 1
+          if (-not $portable) { Write-Host "PORTABLE: file not found"; exit 1 }
+          Write-Host "PORTABLE: $($portable.Name) $([int]($portable.Length/1MB))MB"
+          $env:ELECTRON_ENABLE_LOGGING = '1'
+          $ok = $true
           foreach ($n in 1, 2) {
-            Get-Process -Name 'Cherry Studio' -ErrorAction SilentlyContinue | Stop-Process -Force
-            Start-Sleep -Seconds 3
+            Get-Process | Where-Object { $_.Name -like 'Cherry*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 5
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            Start-Process -FilePath $portable.FullName
+            Start-Process -FilePath $portable.FullName -RedirectStandardOutput "D:\p-out$n.txt" -RedirectStandardError "D:\p-err$n.txt"
             $shown = $false
-            for ($i = 0; $i -lt 600; $i++) {
+            for ($i = 0; $i -lt 480; $i++) {
               Start-Sleep -Milliseconds 500
-              $w = Get-Process -Name 'Cherry Studio' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }
-              if ($w) { Write-Host "PORTABLE: launch $n WINDOW after $([math]::Round($sw.Elapsed.TotalSeconds,1))s"; $shown = $true; break }
+              $all = Get-Process | Where-Object { $_.Name -like 'Cherry*' }
+              if (-not $all) { Write-Host "PORTABLE: launch $n all processes exited after $([math]::Round($sw.Elapsed.TotalSeconds,1))s"; break }
+              $w = $all | Where-Object { $_.Name -eq 'Cherry Studio' -and $_.MainWindowHandle -ne 0 }
+              if ($w) { Write-Host "PORTABLE: launch $n WINDOW after $([math]::Round($sw.Elapsed.TotalSeconds,1))s title='$($w[0].MainWindowTitle)'"; $shown = $true; break }
             }
-            if (-not $shown) { Write-Host "PORTABLE: launch $n NO WINDOW"; exit 1 }
+            if (-not $shown) {
+              $ok = $false
+              Write-Host "PORTABLE: launch $n NO WINDOW after $([math]::Round($sw.Elapsed.TotalSeconds,1))s"
+              Get-Process | Where-Object { $_.Name -like 'Cherry*' } | ForEach-Object { Write-Host "  proc=$($_.Name) pid=$($_.Id) hwnd=$($_.MainWindowHandle) mem=$([int]($_.WorkingSet64/1MB))MB path=$($_.Path)" }
+            }
+            Write-Host "=== launch $n stderr (tail) ==="; if (Test-Path "D:\p-err$n.txt") { Get-Content "D:\p-err$n.txt" -Tail 80 }
           }
-          Get-Process -Name 'Cherry Studio' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process | Where-Object { $_.Name -like 'Cherry*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:APPDATA\CherryStudio\logs" -File -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "--- $($_.FullName) ---"; Get-Content $_.FullName -Tail 120
+          }
+          if (-not $ok) { exit 1 }
