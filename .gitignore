@@ -9,3 +9,6 @@ build/
 *.exe
 *.log
 .DS_Store
+
+# Cherry Studio keeps its app icons and installer files in desktop/build
+!desktop/build/
