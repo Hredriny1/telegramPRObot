@@ -1,12 +1,8 @@
 name: Build Open WebUI Desktop
 
+# Manual only: desktop/ now holds Cherry Studio, which build-desktop.yml builds.
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/build-openwebui.yml'
 
 permissions:
   contents: write
