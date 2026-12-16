@@ -1,48 +1,39 @@
 name: Build Desktop EXE
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
     paths:
       - 'desktop/**'
-      - '.github/workflows/build-desktop.yml'
-  workflow_dispatch:
 
 jobs:
-  tls-check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify TLS to Railway
-        run: |
-          echo "Checking TLS connection..."
-          curl -sI --max-time 10 https://telegramprobot-production.up.railway.app/webhook | head -5 || echo "TLS check skipped"
-          echo "TLS check complete"
-
   build:
     runs-on: windows-latest
-    needs: tls-check
-
+    defaults:
+      run:
+        working-directory: desktop
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Install dependencies
-        working-directory: desktop
-        run: npm install
-
-      - name: Build Windows portable EXE
-        working-directory: desktop
-        run: npm run build
-
-      - name: Upload portable EXE
-        uses: actions/upload-artifact@v4
+      - uses: pnpm/action-setup@v2
         with:
-          name: ZipplyUI-Portable-EXE
+          version: 9
+
+      - name: Install
+        run: pnpm install
+
+      - name: Build portable
+        run: pnpm run build:win:x64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CherryStudio
           path: desktop/dist/*.exe
           if-no-files-found: warn
-          retention-days: 14
