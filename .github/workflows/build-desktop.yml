@@ -54,6 +54,14 @@ jobs:
           path: D:\cs\dist\*.exe
           if-no-files-found: error
 
+      # Ready-to-run folder: unzip once and start "Cherry Studio.exe" directly.
+      # Unlike the single-file portable exe it does not unpack itself on every launch.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CherryStudio-portable-folder
+          path: D:\cs\dist\win-unpacked
+          if-no-files-found: error
+
       # Start the packaged app once and report whether its window appears,
       # so a build that compiles but does not start is caught here.
       - name: Smoke test (does the window open?)
