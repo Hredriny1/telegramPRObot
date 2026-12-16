@@ -2,10 +2,6 @@ name: Build Desktop
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths:
-      - 'desktop/**'
 
 permissions:
   contents: write
@@ -23,17 +19,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install
-        run: npm install
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
 
-      - name: Build
-        run: npm run build
+      - name: Install
+        run: pnpm install
+
+      - name: Build portable
+        run: pnpm run build:win:x64
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop-${{ github.run_number }}
-          name: Desktop v${{ github.run_number }}
+          tag_name: cherry-${{ github.run_number }}
+          name: Cherry Studio ${{ github.run_number }}
           files: desktop/dist/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
