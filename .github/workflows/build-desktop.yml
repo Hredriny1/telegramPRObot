@@ -25,17 +25,17 @@ jobs:
       - name: Install
         run: npm install
 
-      - name: Build
-        run: npm run build
+      - name: Build and Package
+        run: npx tsx ./scripts/package/index.ts
 
-      - name: Package portable
-        run: npx electron-builder --win portable --x64
+      - name: Find exe
+        run: dir release /s /b *.exe
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: 5ire-${{ github.run_number }}
           name: 5ire ${{ github.run_number }}
-          files: desktop/dist/*.exe
+          files: desktop/release/**/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
