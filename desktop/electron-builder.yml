@@ -210,7 +210,7 @@ mac:
     - target: zip
 dmg:
   # ULMO support is backported in the app-builder-lib patch (electron-builder#10018).
-  format: ULMO
+  format: UDZO
   writeUpdateInfo: false
   # PNGs are rendered from build/dmg-background.svg; Finder's title bar hides the bottom 32px.
   background: build/dmg-background.png
