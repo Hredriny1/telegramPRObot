@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-2019
+    runs-on: windows-2022
     defaults:
       run:
         working-directory: desktop
@@ -17,19 +17,22 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: pnpm/action-setup@v4
         with:
           version: 9
 
       - name: Install
-        run: pnpm install --no-optional
+        run: pnpm install --frozen-lockfile
         env:
-          GYP_MSVS_VERSION: 2019
+          npm_config_msvs_version: "2022"
 
       - name: Build portable
         run: pnpm run build:win:x64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_OPTIONS: --max-old-space-size=8192
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
