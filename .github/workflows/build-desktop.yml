@@ -26,7 +26,7 @@ jobs:
       - name: Install
         run: |
           pnpm install --ignore-scripts
-          cd node_modules/better-sqlite3 && npx prebuild-install || echo "prebuild failed, continuing"
+          pnpm add -D unrun tsx
         continue-on-error: true
 
       - name: Build portable
