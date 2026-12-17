@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: desktop
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
 
@@ -19,24 +19,25 @@ jobs:
         with:
           node-version: 20
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - name: Install
-        run: pnpm install --ignore-scripts
-
-      - name: Add missing deps
-        run: pnpm add -Dw unrun tsx
+        run: npm install
 
       - name: Build portable
-        run: pnpm run build:win:x64
+        run: npm run build:portable
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TelegramPRO-Portable
+          path: client/dist/*.exe
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: cherry-${{ github.run_number }}
-          name: Cherry Studio ${{ github.run_number }}
-          files: desktop/dist/*.exe
+          tag_name: client-${{ github.run_number }}
+          name: TelegramPRO ${{ github.run_number }}
+          files: client/dist/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
