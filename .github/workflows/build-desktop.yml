@@ -36,6 +36,6 @@ jobs:
         with:
           tag_name: 5ire-${{ github.run_number }}
           name: 5ire ${{ github.run_number }}
-          files: desktop/release/*.exe
+          files: desktop/dist/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
