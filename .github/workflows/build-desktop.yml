@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2019
     defaults:
       run:
         working-directory: desktop
@@ -25,6 +25,8 @@ jobs:
 
       - name: Install
         run: pnpm install --no-optional
+        env:
+          GYP_MSVS_VERSION: 2019
 
       - name: Build portable
         run: pnpm run build:win:x64
