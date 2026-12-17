@@ -25,7 +25,10 @@ jobs:
       - name: Install
         run: npm install
 
-      - name: Build and Package
+      - name: Build
+        run: npm run build
+
+      - name: Package
         run: npx tsx ./scripts/package/index.ts
 
       - name: Find exe
