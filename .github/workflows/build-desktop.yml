@@ -24,7 +24,7 @@ jobs:
           version: 9
 
       - name: Install
-        run: pnpm install --ignore-optional
+        run: pnpm install --no-optional
 
       - name: Build portable
         run: pnpm run build:win:x64
