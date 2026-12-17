@@ -23,13 +23,11 @@ jobs:
         with:
           version: 9
 
-      - name: Setup VS
-        uses: microsoft/setup-msbuild@v2
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install
         run: pnpm install --no-optional
-        env:
-          GYP_MSVS_VERSION: 2022
 
       - name: Build portable
         run: pnpm run build:win:x64
