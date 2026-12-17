@@ -1,1 +1,0 @@
-ALTER TABLE `agent_session` ADD `local_model` text;
