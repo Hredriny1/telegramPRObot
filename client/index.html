@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TelegramPRO</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="logo">T</div>
+        <div>
+          <div class="brand-name">TelegramPRO</div>
+          <div class="brand-sub">Desktop</div>
+        </div>
+      </div>
+
+      <div class="status" id="statusBox">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="status-text">
+          <div id="statusTitle">Проверка...</div>
+          <div id="statusSub" class="muted">—</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="chats">Чаты</button>
+        <button class="nav-item" data-view="dev">Dev AI</button>
+        <button class="nav-item" data-view="console">Консоль</button>
+        <button class="nav-item" data-view="settings">Настройки</button>
+      </nav>
+
+      <div class="side-foot">
+        <div class="muted" id="appVersion">v1.0.0</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <h1 id="viewTitle">Чаты</h1>
+        <button id="newChatBtn" class="btn ghost">+ Новый</button>
+      </header>
+
+      <section class="view active" id="view-chats">
+        <div class="messages" id="messages"></div>
+        <div class="composer">
+          <input id="chatInput" type="text" placeholder="Сообщение..." autocomplete="off" />
+          <button id="sendBtn" class="btn primary">Отправить</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-dev">
+        <div class="messages" id="devMessages"></div>
+        <div class="composer">
+          <input id="devInput" type="text" placeholder="Команда или вопрос Dev AI..." autocomplete="off" />
+          <button id="devSendBtn" class="btn primary">Отправить</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-console">
+        <div class="console" id="consoleLog"></div>
+        <div class="composer">
+          <input id="consoleInput" type="text" placeholder="ping | banlist | list ..." autocomplete="off" />
+          <button id="consoleSendBtn" class="btn primary">Выполнить</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="card">
+          <h2>Подключение</h2>
+          <p class="muted">Бот: Railway HTTPS API</p>
+          <div class="row">
+            <button id="btnRestart" class="btn">Перезапуск</button>
+            <button id="btnRefresh" class="btn ghost">Проверить сейчас</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>О приложении</h2>
+          <p>Чистый Electron-клиент для TelegramPRO. Без native-модулей.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toastContainer" class="toasts"></div>
+  <script src="renderer.js"></script>
+</body>
+</html>
