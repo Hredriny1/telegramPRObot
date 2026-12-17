@@ -9,11 +9,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-2022
-    defaults:
-      run:
-        working-directory: desktop
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Cherry Studio
+        uses: actions/checkout@v4
+        with:
+          repository: CherryHQ/cherry-studio
+          path: cherry
 
       - uses: actions/setup-node@v4
         with:
@@ -24,11 +25,13 @@ jobs:
           version: 9
 
       - name: Install
-        run: pnpm install --frozen-lockfile
+        working-directory: cherry
+        run: pnpm install
         env:
           npm_config_msvs_version: "2022"
 
-      - name: Build portable
+      - name: Build Windows x64
+        working-directory: cherry
         run: pnpm run build:win:x64
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -39,6 +42,6 @@ jobs:
         with:
           tag_name: cherry-${{ github.run_number }}
           name: Cherry Studio ${{ github.run_number }}
-          files: desktop/dist/*.exe
+          files: cherry/dist/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
