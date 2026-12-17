@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Find exe
-        run: dir release /s /b *.exe
+        run: Get-ChildItem -Path release -Recurse -Filter *.exe | Select-Object FullName
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
