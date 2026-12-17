@@ -8,35 +8,42 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
+    runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Cherry Studio
+        uses: actions/checkout@v4
+        with:
+          repository: CherryHQ/cherry-studio
+          path: cherry
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - uses: pnpm/action-setup@v4
         with:
           version: 9
 
-      - name: Setup MSVC
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install (skip native scripts)
+        working-directory: cherry
+        run: pnpm install --ignore-scripts
 
-      - name: Install
-        run: pnpm install --no-optional
-
-      - name: Build portable
+      - name: Build Windows x64
+        working-directory: cherry
         run: pnpm run build:win:x64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_OPTIONS: --max-old-space-size=8192
+
+      - name: List dist
+        working-directory: cherry
+        run: Get-ChildItem -Recurse dist | Select-Object FullName,Length
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: cherry-${{ github.run_number }}
           name: Cherry Studio ${{ github.run_number }}
-          files: desktop/dist/*.exe
+          files: cherry/dist/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
