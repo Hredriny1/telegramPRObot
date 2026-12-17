@@ -2,11 +2,16 @@
   "name": "telegrampro-client",
   "version": "1.0.0",
   "description": "TelegramPRO Desktop Client",
+  "author": "TelegramPRO",
   "main": "main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hredriny1/telegramPRObot.git"
+  },
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win --x64",
-    "build:portable": "electron-builder --win portable --x64"
+    "build:portable": "electron-builder --win portable --x64 -p never"
   },
   "devDependencies": {
     "electron": "^28.3.3",
@@ -15,6 +20,7 @@
   "build": {
     "appId": "com.telegrampro.client",
     "productName": "TelegramPRO",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
