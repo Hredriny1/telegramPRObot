@@ -226,7 +226,7 @@ build({
       perMachine: true,
     },
     win: {
-      target: ["nsis"],
+      target: ["portable"],
     },
     linux: {
       target: ["AppImage"],
