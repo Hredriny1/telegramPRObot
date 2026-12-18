@@ -28,13 +28,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Fix package.json for production
+        run: |
+          echo '{
+            "name": "5ire",
+            "version": "0.15.4",
+            "main": "main.js",
+            "author": "Ironben"
+          }' > output/package.json
+
       - name: Package
         run: npx tsx ./scripts/package/index.ts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Find exe
-        run: Get-ChildItem -Path release -Recurse -Filter *.exe | Select-Object FullName
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
