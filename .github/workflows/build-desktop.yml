@@ -28,14 +28,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Fix package.json for production
+      - name: Verify output
         run: |
-          echo '{
-            "name": "5ire",
-            "version": "0.15.4",
-            "main": "main.cjs",
-            "author": "Ironben"
-          }' > output/package.json
+          echo "=== output contents ==="
+          dir output
+          echo "=== package.json ==="
+          type output\package.json
+          echo "=== node_modules ==="
+          dir output\node_modules 2>$null || echo "no node_modules"
 
       - name: Package
         run: npx tsx ./scripts/package/index.ts
