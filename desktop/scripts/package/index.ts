@@ -113,7 +113,7 @@ build({
     appId: "app.5ire.desktop",
     // Using maximum compression on Linux can cause excessively long application startup times
     compression: process.platform === "linux" ? "normal" : "maximum",
-    asar: false,
+    asar: true,
     asarUnpack: ["**/node_modules/**/*"],
     protocols: [
       {
