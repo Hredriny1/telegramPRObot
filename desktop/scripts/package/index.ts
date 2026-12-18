@@ -114,7 +114,7 @@ build({
     // Using maximum compression on Linux can cause excessively long application startup times
     compression: process.platform === "linux" ? "normal" : "maximum",
     asar: true,
-    asarUnpack: ["**/node_modules/**/*"],
+    asarUnpack: ["**/node_modules/better-sqlite3/**/*", "**/node_modules/@napi-rs/**/*", "**/node_modules/sharp/**/*", "**/node_modules/@lancedb/**/*", "**/node_modules/onnxruntime-node/**/*"],
     protocols: [
       {
         name: "5ire-deep-linking",
