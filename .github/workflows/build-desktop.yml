@@ -33,7 +33,7 @@ jobs:
           echo '{
             "name": "5ire",
             "version": "0.15.4",
-            "main": "main.js",
+            "main": "main.cjs",
             "author": "Ironben"
           }' > output/package.json
 
