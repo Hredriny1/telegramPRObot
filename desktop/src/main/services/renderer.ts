@@ -141,6 +141,7 @@ export class Renderer extends Stateful<Renderer.State> {
 
     window.webContents.on("did-finish-load", () => {
       window?.show();
+      window.webContents.openDevTools({ mode: "detach" });
       window?.focus();
     });
 
