@@ -1,37 +1,41 @@
 # Logs
 logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
-# Runtime data
-pids
-*.pid
-*.seed
-
-# Coverage directory used by tools like istanbul
-coverage
-.eslintcache
-
-# Dependency directory
-# https://www.npmjs.org/doc/misc/npm-faq.html#should-i-check-my-node_modules-folder-into-git
 node_modules
+dist
+dist-ssr
+*.local
 
-# OSX
-.DS_Store
+# Release artifacts (uploaded to GitHub Releases, not committed)
+/*.exe
+/*-setup.exe
 
-release/
-.erb/dll
+# Local tooling / locally built MLX sidecar (CI builds its own)
+.claude/
+src-tauri/binaries/
+src-tauri/mlx-sidecar/.build/
+src-tauri/sd-sidecar/build/
+src-tauri/audio-sidecar/build/
+tools/runtime-sign/target/
 
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
 .idea
-npm-debug.log.*
-*.css.d.ts
-*.sass.d.ts
-*.scss.d.ts
-/dump.rdb
-/.vscode
-.env
-/.crush
-/.testdata
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.preview-dist/
 
-
-output/
-/.vscode-upload.json
+# Python bytecode debris (skill scripts run in place during validation)
+__pycache__/
+*.pyc

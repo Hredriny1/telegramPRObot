@@ -1,4 +1,4 @@
-name: Build Desktop
+name: Build Desktop (Chaty)
 
 on:
   workflow_dispatch:
@@ -7,46 +7,57 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-windows:
     runs-on: windows-latest
     defaults:
       run:
         working-directory: desktop
+    env:
+      CARGO_TARGET_DIR: C:\ct
+      CMAKE_GENERATOR: Ninja
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
     steps:
       - uses: actions/checkout@v4
+
+      - name: Allow long paths
+        run: git config --global core.longpaths true
 
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
 
-      - name: Create .env
-        run: echo "" > .env
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Install
-        run: npm install
+      - name: Install Ninja
+        run: choco install ninja -y
 
-      - name: Build
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
         run: npm run build
 
-      - name: Verify output
-        run: |
-          echo "=== output contents ==="
-          dir output
-          echo "=== package.json ==="
-          type output\package.json
-          echo "=== node_modules ==="
-          dir output\node_modules 2>$null || echo "no node_modules"
+      - name: Build Tauri (NSIS)
+        run: npm run tauri build -- --bundles nsis --config src-tauri/tauri.windows.conf.json
 
-      - name: Package
-        run: npx tsx ./scripts/package/index.ts
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: List artifacts
+        run: |
+          echo "=== target release bundle ==="
+          Get-ChildItem -Recurse C:\ct\release\bundle -ErrorAction SilentlyContinue | Select-Object FullName, Length | Format-Table -AutoSize
+          echo "=== looking for exe ==="
+          Get-ChildItem -Recurse C:\ct -Filter *.exe -ErrorAction SilentlyContinue | Select-Object FullName, Length | Format-Table -AutoSize
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: 5ire-${{ github.run_number }}
-          name: 5ire ${{ github.run_number }}
-          files: desktop/release/**/*.exe
+          tag_name: chaty-${{ github.run_number }}
+          name: Chaty ${{ github.run_number }}
+          files: |
+            C:\ct\release\bundle\nsis\*.exe
+            C:\ct\release\*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
