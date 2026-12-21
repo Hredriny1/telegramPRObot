@@ -41,17 +41,14 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Build Tauri (CPU portable)
-        run: npm run tauri build -- --bundles nsis --no-default-features
+      - name: Build Tauri portable (CPU)
+        run: npm run tauri build -- --no-bundle -- --no-default-features
 
       - name: Copy portable exe
         shell: pwsh
         run: |
           $candidates = Get-ChildItem -Recurse C:\ct\release -Filter "*.exe" -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -notmatch "setup|installer|nsis" -and $_.DirectoryName -notmatch "bundle" }
-          if (-not $candidates) {
-            $candidates = Get-ChildItem -Recurse C:\ct\release -Filter "Chaty.exe" -ErrorAction SilentlyContinue
-          }
+            Where-Object { $_.Name -notmatch "setup|installer|nsis" }
           $exe = $candidates | Select-Object -First 1
           if (-not $exe) { 
             Write-Host "Listing all exes:"
