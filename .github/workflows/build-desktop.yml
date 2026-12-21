@@ -56,18 +56,22 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Build Tauri (portable exe only)
-        run: npm run tauri build -- --bundles none
+      - name: Build Tauri
+        run: npm run tauri build -- --bundles nsis
 
       - name: Copy portable exe
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Recurse C:\ct\release -Filter "Chaty.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { $exe = Get-ChildItem -Recurse C:\ct\release -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch "setup|installer" } | Select-Object -First 1 }
-          if (-not $exe) { throw "No portable exe found" }
+          $candidates = Get-ChildItem -Recurse C:\ct\release -Filter "*.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notmatch "setup|installer|nsis" -and $_.DirectoryName -notmatch "bundle" }
+          if (-not $candidates) {
+            $candidates = Get-ChildItem -Recurse C:\ct\release -Filter "Chaty.exe" -ErrorAction SilentlyContinue
+          }
+          $exe = $candidates | Select-Object -First 1
+          if (-not $exe) { throw "No portable exe found. Listing:"; Get-ChildItem -Recurse C:\ct\release -Filter *.exe | Select-Object FullName }
           Copy-Item $exe.FullName "C:\ct\Chaty-portable.exe"
-          Write-Host "Portable exe: $($exe.FullName) -> C:\ct\Chaty-portable.exe"
-          Get-Item "C:\ct\Chaty-portable.exe" | Select-Object FullName, Length
+          Write-Host "Portable: $($exe.FullName)"
+          (Get-Item "C:\ct\Chaty-portable.exe").Length
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
