@@ -41,8 +41,33 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Pre-create deps and retry sherpa
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\ct\release\deps | Out-Null
+          # Try to find and pre-copy cargs.dll if sherpa already downloaded it
+          $dll = Get-ChildItem -Recurse "$env:LOCALAPPDATA\sherpa-rs" -Filter cargs.dll -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($dll) {
+            Copy-Item $dll.FullName C:\ct\release\deps\cargs.dll -Force
+            Write-Host "Pre-copied cargs.dll"
+          }
+
       - name: Build Tauri portable (CPU)
         run: npm run tauri build -- --no-bundle -- --no-default-features
+        continue-on-error: true
+
+      - name: Retry build if failed
+        if: failure()
+        shell: pwsh
+        run: |
+          Write-Host "Retrying build..."
+          $dll = Get-ChildItem -Recurse "$env:LOCALAPPDATA\sherpa-rs" -Filter cargs.dll -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($dll) {
+            New-Item -ItemType Directory -Force -Path C:\ct\release\deps | Out-Null
+            Copy-Item $dll.FullName C:\ct\release\deps\cargs.dll -Force
+            Write-Host "Copied cargs.dll for retry"
+          }
+          npm run tauri build -- --no-bundle -- --no-default-features
 
       - name: Copy portable exe
         shell: pwsh
