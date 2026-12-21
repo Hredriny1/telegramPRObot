@@ -35,29 +35,45 @@ jobs:
 
       - uses: ilammy/msvc-dev-cmd@v1
 
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          $ver = "1.4.328.1"
+          $exe = "$env:RUNNER_TEMP\vulkan_sdk.exe"
+          Write-Host "Downloading Vulkan SDK $ver..."
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$ver/windows/vulkan_sdk.exe" -OutFile $exe
+          $root = "C:\VulkanSDK\$ver"
+          $p = Start-Process -FilePath $exe -Wait -PassThru -ArgumentList @(
+            "--root", $root, "--accept-licenses", "--default-answer", "--confirm-command", "install")
+          if ($p.ExitCode -ne 0) { throw "Vulkan SDK installer exited $($p.ExitCode)" }
+          "VULKAN_SDK=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "$root\Bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Host "Vulkan SDK installed to $root"
+
       - name: Install dependencies
         run: npm ci
 
       - name: Build frontend
         run: npm run build
 
-      - name: Build Tauri (NSIS)
-        run: npm run tauri build -- --bundles nsis --config src-tauri/tauri.windows.conf.json
+      - name: Build Tauri (portable exe only)
+        run: npm run tauri build -- --bundles none
 
-      - name: List artifacts
+      - name: Copy portable exe
+        shell: pwsh
         run: |
-          echo "=== target release bundle ==="
-          Get-ChildItem -Recurse C:\ct\release\bundle -ErrorAction SilentlyContinue | Select-Object FullName, Length | Format-Table -AutoSize
-          echo "=== looking for exe ==="
-          Get-ChildItem -Recurse C:\ct -Filter *.exe -ErrorAction SilentlyContinue | Select-Object FullName, Length | Format-Table -AutoSize
+          $exe = Get-ChildItem -Recurse C:\ct\release -Filter "Chaty.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem -Recurse C:\ct\release -Filter "*.exe" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch "setup|installer" } | Select-Object -First 1 }
+          if (-not $exe) { throw "No portable exe found" }
+          Copy-Item $exe.FullName "C:\ct\Chaty-portable.exe"
+          Write-Host "Portable exe: $($exe.FullName) -> C:\ct\Chaty-portable.exe"
+          Get-Item "C:\ct\Chaty-portable.exe" | Select-Object FullName, Length
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: chaty-${{ github.run_number }}
-          name: Chaty ${{ github.run_number }}
-          files: |
-            C:\ct\release\bundle\nsis\*.exe
-            C:\ct\release\*.exe
+          name: Chaty portable ${{ github.run_number }}
+          files: C:\ct\Chaty-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
