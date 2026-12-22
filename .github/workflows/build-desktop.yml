@@ -1,4 +1,4 @@
-name: Build Desktop (Zipply UI)
+name: Build Desktop (Chats)
 
 on:
   workflow_dispatch:
@@ -29,10 +29,9 @@ jobs:
         run: npm install
 
       - name: Build portable
-        run: npx electron-builder --win portable
+        run: npm run build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
       - name: Find and upload
         shell: pwsh
@@ -40,20 +39,20 @@ jobs:
           $exe = Get-ChildItem dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
           if (-not $exe) { $exe = Get-ChildItem dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
           if (-not $exe) { throw "No exe found" }
-          Copy-Item $exe.FullName "C:\ZipplyUI-portable.exe"
+          Copy-Item $exe.FullName "C:\Chats-portable.exe"
           Write-Host "EXE: $($exe.Name) size $($exe.Length)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: zipply-${{ github.run_number }}
-          name: Zipply UI ${{ github.run_number }}
+          tag_name: chats-${{ github.run_number }}
+          name: Chats ${{ github.run_number }}
           body: |
-            Zipply UI with NVIDIA AI chat.
+            Dual chat app: Developer AI (OpenRouter) + NVIDIA AI.
             
-            Download and run `ZipplyUI-portable.exe`.
+            Keys are entered in the app settings (encrypted with OS storage).
             
-            To enable NVIDIA AI, add secret `OPENROUTER_API_KEY` in repo settings.
-          files: C:\ZipplyUI-portable.exe
+            Download and run `Chats-portable.exe`.
+          files: C:\Chats-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

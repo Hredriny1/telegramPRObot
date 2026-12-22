@@ -1,27 +1,38 @@
 {
-  "name": "desktop",
-  "productName": "Zipply UI",
-  "version": "1.1.0",
-  "description": "Desktop control for TelegramPRO bot",
-  "main": "main.js",
+  "name": "chats",
+  "productName": "Chats",
+  "version": "1.0.0",
+  "private": true,
+  "main": "electron/main.cjs",
   "author": "Hredriny1",
   "repository": {
     "type": "git",
     "url": "https://github.com/Hredriny1/telegramPRObot.git"
   },
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win portable"
+    "start": "vite build && electron .",
+    "build": "vite build && electron-builder --win portable",
+    "check": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "lucide-react": "0.469.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "electron": "^28.3.3",
-    "electron-builder": "^24.13.3"
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "electron": "33.2.1",
+    "electron-builder": "^24.13.3",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
   },
   "build": {
-    "appId": "com.zipply.ui",
-    "productName": "ZipplyUI",
+    "appId": "com.chats.ui",
+    "productName": "Chats",
     "directories": { "output": "dist" },
-    "files": ["**/*", "!dist"],
+    "files": ["dist/**/*", "electron/**/*"],
     "win": { "target": ["portable"] },
     "publish": null
   }
