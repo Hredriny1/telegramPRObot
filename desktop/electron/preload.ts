@@ -1,6 +1,7 @@
-import { contextBridge } from 'electron';
+import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('api', {
-  // place for future IPC: askAI, getTables, executeCommand, etc.
-  ping: () => 'pong'
+  askNvidia: (messages: any[]) => ipcRenderer.invoke('ask-nvidia', messages),
+  devCommand: (cmd: string) => ipcRenderer.invoke('dev-command', cmd),
+  getTable: (table: string) => ipcRenderer.invoke('get-table', table)
 });

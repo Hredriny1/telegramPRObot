@@ -7,6 +7,16 @@ interface Message {
   time?: string;
 }
 
+declare global {
+  interface Window {
+    api: {
+      askNvidia: (messages: any[]) => Promise<{ text?: string; error?: string }>;
+      devCommand: (cmd: string) => Promise<{ text?: string; error?: string }>;
+      getTable: (table: string) => Promise<{ rows?: any[]; error?: string }>;
+    };
+  }
+}
+
 export default function App() {
   const [view, setView] = useState<'nvidia' | 'dev' | 'tables'>('nvidia');
   const [nvidiaMsgs, setNvidiaMsgs] = useState<Message[]>([]);
@@ -31,27 +41,33 @@ export default function App() {
     if (view === 'nvidia') setNvidiaMsgs(m => [...m, userMsg]);
     else if (view === 'dev') setDevMsgs(m => [...m, userMsg]);
 
-    // Placeholder — real IPC call will go here
-    setTimeout(() => {
-      const reply: Message = {
-        role: 'assistant',
-        content: view === 'dev'
-          ? `**Dev AI**\n\nCommand received: \"${text}\"\n\n\u2705 Ready to execute ban / list / whois (connect to bot API next).`
-          : `NVIDIA AI response to: ${text}\n\n(OpenRouter stream will be wired here)`,
-        time: new Date().toLocaleTimeString()
-      };
+    try {
+      let replyText = '';
+      if (view === 'nvidia') {
+        const history = [...nvidiaMsgs, userMsg].map(m => ({ role: m.role, content: m.content }));
+        const res = await window.api.askNvidia(history);
+        replyText = res.error || res.text || 'No response';
+      } else {
+        const res = await window.api.devCommand(text);
+        replyText = res.error || res.text || 'No response';
+      }
+
+      const reply: Message = { role: 'assistant', content: replyText, time: new Date().toLocaleTimeString() };
       if (view === 'nvidia') setNvidiaMsgs(m => [...m, reply]);
       else setDevMsgs(m => [...m, reply]);
+    } catch (e: any) {
+      const errMsg: Message = { role: 'assistant', content: 'Error: ' + e.message, time: new Date().toLocaleTimeString() };
+      if (view === 'nvidia') setNvidiaMsgs(m => [...m, errMsg]);
+      else setDevMsgs(m => [...m, errMsg]);
+    } finally {
       setLoading(false);
-    }, 600);
+    }
   };
 
-  const loadTables = () => {
-    // Placeholder data — will be replaced with real Supabase query
-    setTables([
-      { tg_id: 8308522569, username: 'owner', started_at: '2026-12-22 18:00' },
-      { tg_id: 123456789, username: 'testuser', started_at: '2026-12-22 18:05' }
-    ]);
+  const loadTables = async () => {
+    const res = await window.api.getTable(selectedTable);
+    if (res.rows) setTables(res.rows);
+    else setTables([]);
   };
 
   useEffect(() => {
@@ -113,7 +129,7 @@ export default function App() {
                   <tr>
                     <th className="px-4 py-3">tg_id</th>
                     <th className="px-4 py-3">username</th>
-                    <th className="px-4 py-3">started_at</th>
+                    <th className="px-4 py-3">started_at / reason</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -121,9 +137,12 @@ export default function App() {
                     <tr key={i} className="border-t border-white/5 hover:bg-white/5">
                       <td className="px-4 py-3 font-mono">{row.tg_id}</td>
                       <td className="px-4 py-3">{row.username || '—'}</td>
-                      <td className="px-4 py-3 text-white/60">{row.started_at}</td>
+                      <td className="px-4 py-3 text-white/60">{row.started_at || row.reason || '—'}</td>
                     </tr>
                   ))}
+                  {tables.length === 0 && (
+                    <tr><td colSpan={3} className="px-4 py-8 text-center text-white/40">No data or Supabase not configured</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
