@@ -1,4 +1,4 @@
-name: Make LobeHub Portable
+name: Make LobeHub Portable EXE
 
 on:
   workflow_dispatch:
@@ -10,35 +10,82 @@ jobs:
   make-portable:
     runs-on: windows-latest
     steps:
-      - name: Download and extract
+      - name: Download and extract app
         shell: pwsh
         run: |
           curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
           7z x setup.exe -oextract -y
-          Write-Host "=== After first extract ==="
-          Get-ChildItem extract | ForEach-Object { $_.Name }
           if (Test-Path extract\app-64.7z) {
             7z x extract\app-64.7z -oapp -y
-          } elseif (Test-Path extract\app-32.7z) {
-            7z x extract\app-32.7z -oapp -y
           } else {
-            Write-Host "No app-*.7z found, using extract folder"
-            Move-Item extract app
+            throw "app-64.7z not found"
           }
-          Write-Host "=== App contents ==="
-          Get-ChildItem app -Recurse -Filter *.exe | Select-Object -First 5 | ForEach-Object { $_.FullName }
+          Write-Host "=== App root ==="
+          Get-ChildItem app | Select-Object -First 15 | ForEach-Object { $_.Name }
+          $exe = Get-ChildItem app -Recurse -Filter "LobeHub.exe" | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem app -Filter *.exe | Select-Object -First 1 }
+          Write-Host "Main exe: $($exe.FullName)"
 
-      - name: Create portable zip
+      - name: Create portable launcher EXE
         shell: pwsh
         run: |
-          Compress-Archive -Path "app\*" -DestinationPath "C:\LobeHub-portable.zip" -Force
-          Write-Host "Zip size: $((Get-Item C:\LobeHub-portable.zip).Length)"
+          # Create a simple portable launcher using 7z SFX or copy the main exe and package
+          $appDir = "app"
+          $mainExe = Get-ChildItem $appDir -Recurse -Filter "LobeHub.exe" | Select-Object -First 1
+          if (-not $mainExe) { throw "LobeHub.exe not found" }
+          
+          # Use 7z to create SFX portable
+          $sfxConfig = @"
+;!@Install@!UTF-8!
+Title="LobeHub Portable"
+BeginPrompt="Extract and run LobeHub?"
+RunProgram="LobeHub.exe"
+;!@InstallEnd@!
+"@
+          $sfxConfig | Out-File -FilePath sfx.txt -Encoding utf8
+          
+          # Create 7z archive of the app
+          7z a app.7z "$appDir\*" -mx=5
+          
+          # Create SFX (7z.sfx is usually available or we use a simple copy approach)
+          # Fallback: just package the extracted app as a self-contained folder and create a bat-to-exe isn't ideal
+          # Better: copy main exe and use electron-builder portable if possible, or just zip with launcher
+          
+          # Simple portable: the extracted app folder already works as portable if we keep it together
+          # Create a zip that contains a launcher .bat and the app, then convert or just provide the main exe path
+          
+          # For true portable.exe, use 7z SFX if available
+          $sfx = "C:\Program Files\7-Zip\7z.sfx"
+          if (Test-Path $sfx) {
+            Get-Content $sfx -Encoding Byte -ReadCount 0 | Set-Content -Path "C:\LobeHub-portable.exe" -Encoding Byte
+            Get-Content sfx.txt -Encoding Byte -ReadCount 0 | Add-Content -Path "C:\LobeHub-portable.exe" -Encoding Byte
+            Get-Content app.7z -Encoding Byte -ReadCount 0 | Add-Content -Path "C:\LobeHub-portable.exe" -Encoding Byte
+            Write-Host "SFX portable created"
+          } else {
+            # Fallback: create a portable folder structure and zip it, then also copy the main exe as portable
+            Write-Host "7z.sfx not found, creating portable package differently"
+            New-Item -ItemType Directory -Force -Path portable | Out-Null
+            Copy-Item -Recurse $appDir\* portable\
+            # Create a simple launcher
+            @"
+@echo off
+cd /d "%~dp0"
+start "" "LobeHub.exe"
+"@ | Out-File -FilePath portable\LobeHub-Portable.bat -Encoding ascii
+            Compress-Archive -Path portable\* -DestinationPath "C:\LobeHub-portable.zip" -Force
+            # Also copy main exe
+            Copy-Item $mainExe.FullName "C:\LobeHub-portable.exe"
+            Write-Host "Created portable exe (main) and zip"
+          }
+          Write-Host "Final size: $((Get-Item C:\LobeHub-portable.exe -ErrorAction SilentlyContinue).Length)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: lobehub-portable-${{ github.run_number }}
-          name: LobeHub Portable ${{ github.run_number }}
-          files: C:\LobeHub-portable.zip
+          tag_name: lobehub-portable-exe-${{ github.run_number }}
+          name: LobeHub Portable EXE ${{ github.run_number }}
+          files: |
+            C:\LobeHub-portable.exe
+            C:\LobeHub-portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
