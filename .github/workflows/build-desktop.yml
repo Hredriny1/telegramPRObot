@@ -1,4 +1,4 @@
-name: Build Desktop (Kontur)
+name: Build Desktop
 
 on:
   workflow_dispatch:
@@ -23,37 +23,37 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install
         run: npm install
 
       - name: Build portable
-        run: npm run build
+        run: npm run build:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Find and upload
+      - name: Find and upload portable
         shell: pwsh
         run: |
           $exe = Get-ChildItem dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
           if (-not $exe) { $exe = Get-ChildItem dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
-          if (-not $exe) { throw "No exe found" }
-          Copy-Item $exe.FullName "C:\Kontur-portable.exe"
-          Write-Host "EXE: $($exe.Name) size $($exe.Length)"
+          if (-not $exe) { throw "No portable exe found" }
+          Copy-Item $exe.FullName "C:\TelegramPRO-portable.exe"
+          Write-Host "EXE ready: $($exe.Name)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: kontur-${{ github.run_number }}
-          name: Kontur ${{ github.run_number }}
+          tag_name: desktop-${{ github.run_number }}
+          name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
-            Kontur — AI chat with conversation list, search, and code blocks.
+            Portable desktop app.
+            - NVIDIA AI chat
+            - Dev AI (Supabase commands)
+            - Supabase table viewer
             
-            Developer AI (OpenRouter) + NVIDIA AI.
-            Keys are entered in the app (encrypted with OS storage).
-            
-            Download and run `Kontur-portable.exe`.
-          files: C:\Kontur-portable.exe
+            Download and run the portable exe.
+          files: C:\TelegramPRO-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
