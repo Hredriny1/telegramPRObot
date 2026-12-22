@@ -4,9 +4,14 @@
   "version": "1.1.0",
   "description": "Desktop control for TelegramPRO bot",
   "main": "main.js",
+  "author": "Hredriny1",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hredriny1/telegramPRObot.git"
+  },
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win"
+    "build": "electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^28.3.3",
@@ -15,18 +20,9 @@
   "build": {
     "appId": "com.zipply.ui",
     "productName": "ZipplyUI",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "**/*",
-      "!dist"
-    ],
-    "win": {
-      "target": [
-        "portable",
-        "nsis"
-      ]
-    }
+    "directories": { "output": "dist" },
+    "files": ["**/*", "!dist"],
+    "win": { "target": ["portable"] },
+    "publish": null
   }
 }
