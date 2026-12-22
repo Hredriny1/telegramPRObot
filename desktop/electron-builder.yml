@@ -1,0 +1,17 @@
+appId: com.telegrampro.desktop
+productName: TelegramPRO Desktop
+asar: true
+directories:
+  output: dist
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+win:
+  target:
+    - portable
+  artifactName: TelegramPRO-Desktop-${version}-portable.exe
+mac:
+  target: dmg
+linux:
+  target: AppImage
+npmRebuild: false

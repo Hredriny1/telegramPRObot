@@ -1,17 +1,10 @@
-# Kontur
+# TelegramPRO Desktop
 
-Настольный AI-чат (Electron + React + TypeScript): список чатов, поиск, выбор модели
-(OpenRouter и NVIDIA), потоковый ответ, блоки кода с копированием.
+Beautiful Electron + React + Tailwind + shadcn/ui base.
 
-## Запуск
-Нужен Node.js 20 или новее.
+## Features planned
+- Dual AI chats (NVIDIA normal + Dev AI with Supabase)
+- Supabase table viewer
+- Portable .exe build
 
-    npm install && npm start
-
-## Ключи
-Кнопка «Ключи API» внизу слева. OpenRouter: openrouter.ai, NVIDIA: build.nvidia.com.
-Ключи шифруются средствами ОС. Пустое поле и «Сохранить» удаляет ключ.
-
-## Ограничения
-Полный Markdown и вложения не поддерживаются, установщик не собирается.
-Одновременно генерируется только один ответ. История хранится локально.
+Based on [guasam/electron-react-app](https://github.com/guasam/electron-react-app).
