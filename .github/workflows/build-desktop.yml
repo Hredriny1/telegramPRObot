@@ -28,34 +28,40 @@ jobs:
       - name: Restore
         run: dotnet restore aire.sln
 
-      - name: Publish portable single-file
+      - name: Publish portable (framework-dependent + self-contained folder)
         shell: pwsh
         run: |
+          # Self-contained folder (more reliable than single-file for WPF)
           dotnet publish Aire/Aire.csproj -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true `
+            -p:PublishSingleFile=false `
             -o publish
-          Write-Host "=== Published ==="
-          Get-ChildItem publish | ForEach-Object { $_.Name + " " + $_.Length }
+          Write-Host "=== Published files ==="
+          Get-ChildItem publish | Select-Object -First 20 | ForEach-Object { $_.Name }
 
-      - name: Package
+      - name: Package portable
         shell: pwsh
         run: |
-          $exe = Get-ChildItem publish -Filter "Aire.exe" | Select-Object -First 1
-          if (-not $exe) { throw "Aire.exe not found" }
-          Copy-Item $exe.FullName "C:\Aire-portable.exe"
+          if (-not (Test-Path "publish\Aire.exe")) { throw "Aire.exe not found" }
           Compress-Archive -Path publish\* -DestinationPath "C:\Aire-portable.zip" -Force
-          Write-Host "EXE size: $((Get-Item C:\Aire-portable.exe).Length)"
           Write-Host "ZIP size: $((Get-Item C:\Aire-portable.zip).Length)"
+          # Also copy the main exe for convenience
+          Copy-Item "publish\Aire.exe" "C:\Aire.exe"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: aire-portable-${{ github.run_number }}
           name: Aire Portable ${{ github.run_number }}
+          body: |
+            Portable version of Aire.
+            
+            **How to run:**
+            1. Download and extract `Aire-portable.zip`
+            2. Run `Aire.exe` from the extracted folder
+            
+            (Single-file mode disabled — WPF apps with native deps work better as a folder.)
           files: |
-            C:\Aire-portable.exe
             C:\Aire-portable.zip
+            C:\Aire.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
