@@ -31,8 +31,8 @@ jobs:
       - name: Build portable
         run: npx electron-builder --win portable
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 
       - name: Find and upload
         shell: pwsh
@@ -49,10 +49,11 @@ jobs:
           tag_name: zipply-${{ github.run_number }}
           name: Zipply UI ${{ github.run_number }}
           body: |
-            Zipply UI with NVIDIA AI chat (OpenRouter / nemotron).
+            Zipply UI with NVIDIA AI chat.
             
             Download and run `ZipplyUI-portable.exe`.
+            
+            To enable NVIDIA AI, add secret `OPENROUTER_API_KEY` in repo settings.
           files: C:\ZipplyUI-portable.exe
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
