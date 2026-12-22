@@ -1,9 +1,0 @@
-{
-  "providerType": "DeepSeek",
-  "models": [
-    { "id": "deepseek-chat", "displayName": "DeepSeek Chat", "capabilities": ["tools", "toolcallmode:text", "toolformat:text"], "contextLength": 128000 },
-    { "id": "deepseek-reasoner", "displayName": "DeepSeek Reasoner", "capabilities": ["tools", "toolcallmode:text", "toolformat:text"], "contextLength": 128000 },
-    { "id": "deepseek-v4-pro", "displayName": "DeepSeek 4 Pro", "capabilities": ["tools", "toolcallmode:native", "toolformat:native"], "contextLength": 128000 },
-    { "id": "deepseek-v4-flash", "displayName": "DeepSeek 4 Flash", "capabilities": ["tools", "toolcallmode:native", "toolformat:native"], "contextLength": 128000 }
-  ]
-}

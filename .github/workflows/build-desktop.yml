@@ -1,4 +1,4 @@
-name: Build Desktop (Aire Portable)
+name: Build Desktop (Zipply UI)
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 jobs:
-  build-portable:
+  build:
     runs-on: windows-latest
     defaults:
       run:
@@ -20,48 +20,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: '10.0.x'
+          node-version: '20'
 
-      - name: Restore
-        run: dotnet restore aire.sln
+      - name: Install
+        run: npm install
 
-      - name: Publish portable (framework-dependent + self-contained folder)
+      - name: Build portable
+        run: npx electron-builder --win portable
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Find and upload
         shell: pwsh
         run: |
-          # Self-contained folder (more reliable than single-file for WPF)
-          dotnet publish Aire/Aire.csproj -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=false `
-            -o publish
-          Write-Host "=== Published files ==="
-          Get-ChildItem publish | Select-Object -First 20 | ForEach-Object { $_.Name }
-
-      - name: Package portable
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "publish\Aire.exe")) { throw "Aire.exe not found" }
-          Compress-Archive -Path publish\* -DestinationPath "C:\Aire-portable.zip" -Force
-          Write-Host "ZIP size: $((Get-Item C:\Aire-portable.zip).Length)"
-          # Also copy the main exe for convenience
-          Copy-Item "publish\Aire.exe" "C:\Aire.exe"
+          $exe = Get-ChildItem dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
+          if (-not $exe) { throw "No exe found" }
+          Copy-Item $exe.FullName "C:\ZipplyUI-portable.exe"
+          Write-Host "EXE: $($exe.Name) size $($exe.Length)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: aire-portable-${{ github.run_number }}
-          name: Aire Portable ${{ github.run_number }}
+          tag_name: zipply-${{ github.run_number }}
+          name: Zipply UI ${{ github.run_number }}
           body: |
-            Portable version of Aire.
+            Zipply UI with NVIDIA AI chat (OpenRouter / nemotron).
             
-            **How to run:**
-            1. Download and extract `Aire-portable.zip`
-            2. Run `Aire.exe` from the extracted folder
-            
-            (Single-file mode disabled — WPF apps with native deps work better as a folder.)
-          files: |
-            C:\Aire-portable.zip
-            C:\Aire.exe
+            Download and run `ZipplyUI-portable.exe`.
+          files: C:\ZipplyUI-portable.exe
         env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

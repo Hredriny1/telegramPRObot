@@ -1,0 +1,32 @@
+{
+  "name": "desktop",
+  "productName": "Zipply UI",
+  "version": "1.1.0",
+  "description": "Desktop control for TelegramPRO bot",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.zipply.ui",
+    "productName": "ZipplyUI",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist"
+    ],
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ]
+    }
+  }
+}
