@@ -1,4 +1,4 @@
-name: Build Desktop (Chats)
+name: Build Desktop (Kontur)
 
 on:
   workflow_dispatch:
@@ -39,20 +39,21 @@ jobs:
           $exe = Get-ChildItem dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
           if (-not $exe) { $exe = Get-ChildItem dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
           if (-not $exe) { throw "No exe found" }
-          Copy-Item $exe.FullName "C:\Chats-portable.exe"
+          Copy-Item $exe.FullName "C:\Kontur-portable.exe"
           Write-Host "EXE: $($exe.Name) size $($exe.Length)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: chats-${{ github.run_number }}
-          name: Chats ${{ github.run_number }}
+          tag_name: kontur-${{ github.run_number }}
+          name: Kontur ${{ github.run_number }}
           body: |
-            Dual chat app: Developer AI (OpenRouter) + NVIDIA AI.
+            Kontur — AI chat with conversation list, search, and code blocks.
             
-            Keys are entered in the app settings (encrypted with OS storage).
+            Developer AI (OpenRouter) + NVIDIA AI.
+            Keys are entered in the app (encrypted with OS storage).
             
-            Download and run `Chats-portable.exe`.
-          files: C:\Chats-portable.exe
+            Download and run `Kontur-portable.exe`.
+          files: C:\Kontur-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

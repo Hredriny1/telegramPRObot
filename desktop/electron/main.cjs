@@ -77,7 +77,7 @@ ipcMain.handle('chat:send', async (e, { id, provider, model, messages }) => {
 app.whenReady().then(() => {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   const open = () => {
-    const win = new BrowserWindow({ width: 1100, height: 740, minWidth: 720, minHeight: 480, backgroundColor: '#1e2023',
+    const win = new BrowserWindow({ width: 1100, height: 740, minWidth: 720, minHeight: 480, backgroundColor: '#17211f',
       webPreferences: { preload: path.join(__dirname, 'preload.cjs') } });
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.loadFile(path.join(__dirname, '../dist/index.html'));
