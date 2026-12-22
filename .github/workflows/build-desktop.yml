@@ -24,8 +24,10 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install pnpm
-        run: npm install -g pnpm@10
+      - name: Install pnpm and bun
+        run: |
+          npm install -g pnpm@10
+          npm install -g bun
 
       - name: Install dependencies
         run: |
@@ -39,7 +41,7 @@ jobs:
           cd apps/desktop
           npm run build:main || true
           npx electron-builder --win portable --config electron-builder.mjs --publish never
-        timeout-minutes: 40
+        timeout-minutes: 45
 
       - name: Find portable exe
         shell: pwsh
