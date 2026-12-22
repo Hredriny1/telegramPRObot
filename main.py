@@ -13,9 +13,7 @@ import aiohttp
 from aiohttp import web as aiohttp_web
 from supabase import create_client, Client
 from aiogram import Bot, Dispatcher
-from aiogram.types import Message, BusinessConnection, BusinessMessagesDeleted
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.client.telegram import TelegramAPIServer
+from aiogram.types import Message
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -48,9 +46,6 @@ logger.info("● Telegram Bot")
 logger.info("  Owner: %s", OWNER_ID)
 logger.info("  DB: Supabase")
 
-MESSAGE_STORAGE = OrderedDict()
-MAX_STORAGE_SIZE = 2000
-
 async def insert_supabase(table: str, data: dict) -> bool:
     if not supabase:
         logger.error("Supabase not available")
@@ -77,6 +72,36 @@ async def query_supabase(table: str, select: str = "*", limit: int = 50):
         logger.error("Supabase query error: %s", e)
         return []
 
+# HTTP API for Desktop
+async def handle_command(request):
+    token = request.headers.get("X-App-Token", "")
+    if APP_TOKEN and token != APP_TOKEN:
+        return aiohttp_web.json_response({"error": "Unauthorized"}, status=401)
+    try:
+        data = await request.json()
+        cmd = data.get("command", "").strip()
+        if not cmd:
+            return aiohttp_web.json_response({"error": "No command"})
+
+        if cmd.startswith("list "):
+            table = cmd.split(" ", 1)[1]
+            rows = await query_supabase(table)
+            return aiohttp_web.json_response({"text": str(rows)})
+
+        # Add more commands here (ban, whois, etc.)
+        return aiohttp_web.json_response({"text": f"Command received: {cmd}"})
+    except Exception as e:
+        return aiohttp_web.json_response({"error": str(e)})
+
+async def start_http():
+    app = aiohttp_web.Application()
+    app.router.add_post("/api/command", handle_command)
+    runner = aiohttp_web.AppRunner(app)
+    await runner.setup()
+    site = aiohttp_web.TCPSite(runner, "0.0.0.0", 8080)
+    await site.start()
+    logger.info("HTTP API on port 8080")
+
 dp = Dispatcher()
 
 @dp.message()
@@ -101,6 +126,7 @@ async def on_message(msg: Message):
         await msg.answer(f"Команда принята: {text}")
 
 async def main():
+    asyncio.create_task(start_http())
     bot = Bot(token=BOT_TOKEN)
     logger.info("🚀 Запуск polling...")
     await dp.start_polling(bot)

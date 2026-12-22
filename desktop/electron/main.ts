@@ -5,6 +5,8 @@ import { createClient } from '@supabase/supabase-js';
 const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY || '';
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const BOT_API = process.env.BOT_API_URL || 'https://telegramprobot-production.up.railway.app';
+const APP_TOKEN = process.env.APP_TOKEN || '';
 
 let supabase: any = null;
 if (SUPABASE_URL && SUPABASE_KEY) {
@@ -36,7 +38,6 @@ function createWindow() {
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
-// NVIDIA / OpenRouter
 ipcMain.handle('ask-nvidia', async (_e, messages: any[]) => {
   if (!OPENROUTER_KEY) return { error: 'OPENROUTER_API_KEY not set' };
   try {
@@ -61,27 +62,23 @@ ipcMain.handle('ask-nvidia', async (_e, messages: any[]) => {
   }
 });
 
-// Dev AI → bot commands (placeholder — call your bot HTTP API)
 ipcMain.handle('dev-command', async (_e, cmd: string) => {
-  // TODO: replace with real call to Railway bot /command endpoint
-  // For now return structured reply
-  if (cmd.startsWith('list ')) {
-    const table = cmd.split(' ')[1] || 'user_start';
-    if (!supabase) return { error: 'Supabase not configured' };
-    const { data, error } = await supabase.from(table).select('*').limit(30);
-    if (error) return { error: error.message };
-    return { text: JSON.stringify(data, null, 2) };
+  try {
+    const res = await fetch(`${BOT_API}/api/command`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-App-Token': APP_TOKEN
+      },
+      body: JSON.stringify({ command: cmd })
+    });
+    const data = await res.json();
+    return data;
+  } catch (err: any) {
+    return { error: err.message };
   }
-  if (cmd.startsWith('ban ')) {
-    return { text: `✅ Ban command queued: ${cmd}\n(Connect to bot API to execute)` };
-  }
-  if (cmd.startsWith('whois ')) {
-    return { text: `WHOIS result for ${cmd.split(' ')[1]}\n(Implement ip-api call here)` };
-  }
-  return { text: `Dev AI received: ${cmd}` };
 });
 
-// Supabase tables
 ipcMain.handle('get-table', async (_e, table: string) => {
   if (!supabase) return { error: 'Supabase not configured' };
   try {
