@@ -14,59 +14,40 @@ jobs:
   make-portable:
     runs-on: windows-latest
     steps:
-      - name: Download and extract app
+      - name: Download setup
+        run: curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
+
+      - name: Extract app
         shell: pwsh
         run: |
-          curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
           7z x setup.exe -oextract -y
           if (Test-Path extract\app-64.7z) {
             7z x extract\app-64.7z -oapp -y
           } else {
-            throw "app-64.7z not found"
+            Write-Error "app-64.7z not found"
+            Get-ChildItem extract
+            exit 1
           }
-          Write-Host "=== App root ==="
-          Get-ChildItem app | Select-Object -First 15 | ForEach-Object { $_.Name }
-          $exe = Get-ChildItem app -Recurse -Filter "LobeHub.exe" | Select-Object -First 1
-          if (-not $exe) { $exe = Get-ChildItem app -Filter *.exe | Select-Object -First 1 }
-          Write-Host "Main exe: $($exe.FullName)"
+          Write-Host "App extracted"
+          Get-ChildItem app -Filter *.exe | ForEach-Object { $_.Name }
 
-      - name: Create portable EXE
+      - name: Package portable
         shell: pwsh
         run: |
-          $mainExe = Get-ChildItem app -Recurse -Filter "LobeHub.exe" | Select-Object -First 1
-          if (-not $mainExe) { throw "LobeHub.exe not found" }
-          
-          # Create portable by copying the full app and making a simple launcher exe
-          # For true portable, we package the app folder contents into a self-extracting style
-          # Simplest reliable: the extracted app is already portable; we zip it and also provide the main exe
-          
-          New-Item -ItemType Directory -Force -Path portable-out | Out-Null
-          Copy-Item -Recurse app\* portable-out\
-          
-          # Create launcher bat
-          @"
-@echo off
-cd /d "%~dp0"
-start "" "LobeHub.exe"
-"@ | Out-File -FilePath portable-out\Start-LobeHub.bat -Encoding ascii
-          
-          # Zip the portable folder
-          Compress-Archive -Path portable-out\* -DestinationPath "C:\LobeHub-portable.zip" -Force
-          
-          # Copy main exe as the portable exe (user can run it from the extracted folder)
-          Copy-Item $mainExe.FullName "C:\LobeHub.exe"
-          
-          Write-Host "Created:"
-          Write-Host "  LobeHub.exe size=$((Get-Item C:\LobeHub.exe).Length)"
-          Write-Host "  LobeHub-portable.zip size=$((Get-Item C:\LobeHub-portable.zip).Length)"
+          $main = Get-ChildItem app -Filter "LobeHub.exe" -Recurse | Select-Object -First 1
+          if (-not $main) { throw "No LobeHub.exe" }
+          Copy-Item $main.FullName "C:\LobeHub-portable.exe"
+          Compress-Archive -Path app\* -DestinationPath "C:\LobeHub-portable.zip" -Force
+          Write-Host "EXE: $((Get-Item C:\LobeHub-portable.exe).Length)"
+          Write-Host "ZIP: $((Get-Item C:\LobeHub-portable.zip).Length)"
 
-      - name: Create Release
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: lobehub-portable-exe-${{ github.run_number }}
           name: LobeHub Portable EXE ${{ github.run_number }}
           files: |
-            C:\LobeHub.exe
+            C:\LobeHub-portable.exe
             C:\LobeHub-portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
