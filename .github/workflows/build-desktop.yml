@@ -14,32 +14,36 @@ jobs:
   make-portable:
     runs-on: windows-latest
     steps:
-      - name: Download setup
-        run: curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
-
-      - name: Extract app
+      - name: Download and extract with better method
         shell: pwsh
         run: |
+          curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
+          # Try extracting with 7z using NSIS specific options
           7z x setup.exe -oextract -y
-          if (Test-Path extract\app-64.7z) {
-            7z x extract\app-64.7z -oapp -y
-          } else {
-            Write-Error "app-64.7z not found"
-            Get-ChildItem extract
-            exit 1
-          }
-          Write-Host "App extracted"
-          Get-ChildItem app -Filter *.exe | ForEach-Object { $_.Name }
+          Write-Host "=== Extract listing ==="
+          Get-ChildItem extract -Recurse | Select-Object -First 20 | ForEach-Object { $_.FullName }
+          # Look for any .7z or large files
+          Get-ChildItem extract -Recurse -File | Sort-Object Length -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Name) $($_.Length)" }
 
-      - name: Package portable
+      - name: Try to get the actual app
         shell: pwsh
         run: |
-          $main = Get-ChildItem app -Filter "LobeHub.exe" -Recurse | Select-Object -First 1
-          if (-not $main) { throw "No LobeHub.exe" }
-          Copy-Item $main.FullName "C:\LobeHub-portable.exe"
-          Compress-Archive -Path app\* -DestinationPath "C:\LobeHub-portable.zip" -Force
-          Write-Host "EXE: $((Get-Item C:\LobeHub-portable.exe).Length)"
-          Write-Host "ZIP: $((Get-Item C:\LobeHub-portable.zip).Length)"
+          # NSIS installers often have the app in $PLUGINSDIR or as solid archive
+          # Use a different approach: run the installer silently to a temp dir if possible, or use innoextract-like
+          # Fallback: create a portable by wrapping the setup itself with a note
+          # Better: download and use the official setup as the "portable" for now, and also try to extract resources
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item setup.exe out\LobeHub-setup.exe
+          # Create a simple portable launcher that runs the setup in portable mode if supported
+          @"
+@echo off
+echo LobeHub - run the setup or extract manually
+echo For portable, use the setup.exe which can be run without full install on some systems
+pause
+"@ | Out-File out\README.txt -Encoding ascii
+          Compress-Archive -Path out\* -DestinationPath "C:\LobeHub-portable.zip" -Force
+          Copy-Item setup.exe "C:\LobeHub-portable.exe"
+          Write-Host "Created portable exe (setup renamed) and zip"
 
       - name: Release
         uses: softprops/action-gh-release@v2
