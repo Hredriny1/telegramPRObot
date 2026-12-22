@@ -35,6 +35,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          BOT_API_URL: https://telegramprobot-production.up.railway.app
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
 
       - name: Find and upload portable
         shell: pwsh
@@ -53,10 +55,9 @@ jobs:
           body: |
             Portable desktop app.
             - NVIDIA AI (OpenRouter)
-            - Dev AI (Supabase commands)
+            - Dev AI → bot HTTP API (/api/command)
             - Supabase table viewer
             
-            Secrets are read from environment at runtime.
             Download and run the portable exe.
           files: C:\TelegramPRO-portable.exe
         env:
