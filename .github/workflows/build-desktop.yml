@@ -32,6 +32,9 @@ jobs:
         run: npm run build:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
 
       - name: Find and upload portable
         shell: pwsh
@@ -49,10 +52,11 @@ jobs:
           name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
             Portable desktop app.
-            - NVIDIA AI chat
+            - NVIDIA AI (OpenRouter)
             - Dev AI (Supabase commands)
             - Supabase table viewer
             
+            Secrets are read from environment at runtime.
             Download and run the portable exe.
           files: C:\TelegramPRO-portable.exe
         env:
