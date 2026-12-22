@@ -1,0 +1,179 @@
+import type {
+  CreateSkillInput,
+  GitHubSkillBatchInput,
+  GitHubSkillDiscovery,
+  GitHubSkillOutcome,
+  ImportGitHubInput,
+  ImportUrlInput,
+  ImportZipInput,
+  SkillImportResult,
+  SkillItem,
+  SkillListItem,
+  SkillResourceContent,
+  SkillResourceTreeNode,
+  SkillSource,
+  SkillVisibility,
+  UpdateSkillInput,
+} from '@lobechat/types';
+
+import { lambdaClient } from '@/libs/trpc/client';
+
+class AgentSkillService {
+  // ===== Create =====
+
+  async createSkill(params: CreateSkillInput): Promise<SkillItem | undefined> {
+    return lambdaClient.agentSkills.create.mutate(params);
+  }
+
+  // ===== Import =====
+
+  checkGitHubUpdates() {
+    return lambdaClient.agentSkills.checkGitHubUpdates.query();
+  }
+
+  applyGitHubUpdate(input: {
+    id: string;
+    revision: string;
+    commit: string;
+    overwriteLocal?: boolean;
+  }) {
+    return lambdaClient.agentSkills.applyGitHubUpdate.mutate(input);
+  }
+
+  trackLegacyGitHubSkill(input: { id: string; revision: string; ref: string }) {
+    return lambdaClient.agentSkills.trackLegacyGitHubSkill.mutate(input);
+  }
+
+  discoverGitHubSkills(gitUrl: string): Promise<GitHubSkillDiscovery> {
+    return lambdaClient.agentSkills.discoverGitHubSkills.mutate({ gitUrl });
+  }
+
+  importGitHubSkills(input: GitHubSkillBatchInput): Promise<GitHubSkillOutcome[]> {
+    return lambdaClient.agentSkills.importGitHubSkills.mutate(input);
+  }
+
+  async importFromGitHub(params: ImportGitHubInput): Promise<SkillImportResult | undefined> {
+    return lambdaClient.agentSkills.importFromGitHub.mutate(params);
+  }
+
+  async importFromUrl(params: ImportUrlInput): Promise<SkillImportResult | undefined> {
+    return lambdaClient.agentSkills.importFromUrl.mutate(params);
+  }
+
+  async importFromZip(params: ImportZipInput): Promise<SkillImportResult | undefined> {
+    return lambdaClient.agentSkills.importFromZip.mutate(params);
+  }
+
+  async importFromMarket(identifier: string): Promise<SkillImportResult | undefined> {
+    return lambdaClient.agentSkills.importFromMarket.mutate({ identifier });
+  }
+
+  /**
+   * Make sure the Market skills an agent references are installed in the active
+   * scope. Per-identifier outcomes; a failed one never throws.
+   */
+  async ensureFromMarket(identifiers: string[]) {
+    return lambdaClient.agentSkills.ensureFromMarket.mutate({ identifiers });
+  }
+
+  // ===== Query =====
+
+  async getById(id: string): Promise<SkillItem | undefined> {
+    return lambdaClient.agentSkills.getById.query({ id });
+  }
+
+  async getZipUrl(id: string): Promise<{ name: string; url: string | null }> {
+    return lambdaClient.agentSkills.getByIdWithZipUrl.query({ id });
+  }
+
+  async getByIdentifier(identifier: string): Promise<SkillItem | undefined> {
+    return lambdaClient.agentSkills.getByIdentifier.query({ identifier });
+  }
+
+  async getByName(name: string): Promise<SkillItem | undefined> {
+    return lambdaClient.agentSkills.getByName.query({ name });
+  }
+
+  async list(source?: SkillSource): Promise<{ data: SkillListItem[]; total: number }> {
+    return lambdaClient.agentSkills.list.query(source ? { source } : undefined);
+  }
+
+  async search(query: string): Promise<{ data: SkillListItem[]; total: number }> {
+    return lambdaClient.agentSkills.search.query({ query });
+  }
+
+  // ===== Resources =====
+
+  async listResources(id: string, includeContent?: boolean): Promise<SkillResourceTreeNode[]> {
+    return lambdaClient.agentSkills.listResources.query({ id, includeContent });
+  }
+
+  async readResource(id: string, path: string): Promise<SkillResourceContent> {
+    return lambdaClient.agentSkills.readResource.query({ id, path });
+  }
+
+  // ===== Agent-owned skills =====
+
+  /** The skills one agent owns (outside the library), metadata only. */
+  listAgentOwned(agentId: string) {
+    return lambdaClient.agentSkills.listAgentOwned.query({ agentId });
+  }
+
+  /** Every agent-owned skill the user can see, across agents, with its owning agent. */
+  listAllAgentOwned() {
+    return lambdaClient.agentSkills.listAllAgentOwned.query();
+  }
+
+  /** Which agent owns a skill, for a link that carries only its id (`/skills/:id`). */
+  locateAgentOwned(id: string) {
+    return lambdaClient.agentSkills.locateAgentOwned.query({ id });
+  }
+
+  /** One of an agent's own skills, with its `SKILL.md`, files and versions. */
+  getAgentOwned(params: { agentId: string; id: string }) {
+    return lambdaClient.agentSkills.getAgentOwned.query(params);
+  }
+
+  /** Deletes one of an agent's own skills, with its version history. */
+  deleteAgentOwned(params: { agentId: string; id: string }) {
+    return lambdaClient.agentSkills.deleteAgentOwned.mutate(params);
+  }
+
+  /** Moves an agent's own skill into the library; the agent stays bound to it. */
+  promoteAgentOwned(params: { agentId: string; id: string; visibility: SkillVisibility }) {
+    return lambdaClient.agentSkills.promoteAgentOwned.mutate(params);
+  }
+
+  // ===== Update =====
+
+  async updateSkill(params: UpdateSkillInput): Promise<SkillItem> {
+    return lambdaClient.agentSkills.update.mutate({
+      content: params.content,
+      id: params.id,
+      manifest: params.manifest,
+    });
+  }
+
+  // ===== Delete =====
+
+  // Server keeps delete idempotent: a missing row resolves to undefined.
+  async deleteSkill(id: string): Promise<{ success: boolean } | undefined> {
+    return lambdaClient.agentSkills.delete.mutate({ id });
+  }
+}
+
+export type EnsureMarketSkillResult = Awaited<
+  ReturnType<AgentSkillService['ensureFromMarket']>
+>[number];
+
+export type AgentOwnedSkillListItem = Awaited<
+  ReturnType<AgentSkillService['listAgentOwned']>
+>[number];
+
+export type AgentOwnedSkillWithAgent = Awaited<
+  ReturnType<AgentSkillService['listAllAgentOwned']>
+>[number];
+
+export type AgentOwnedSkillDetail = Awaited<ReturnType<AgentSkillService['getAgentOwned']>>;
+
+export const agentSkillService = new AgentSkillService();

@@ -1,0 +1,28 @@
+---
+title: LobeHub 数据分析集成服务介绍
+description: 了解如何在 LobeHub 中集成免费/开源的数据统计服务，帮助分析用户使用情况。包括 Google Analytics、PostHog 和 Umami 的开启方式。
+tags:
+  - LobeHub
+  - 数据分析
+  - Google Analytics
+  - PostHog
+  - Umami
+  - 数据统计服务
+  - 用户使用情况
+---
+
+# 数据分析
+
+为更好地帮助分析 LobeHub 的用户使用情况，我们在 LobeHub 中集成了若干免费 / 开源的数据统计服务，用于收集用户的使用情况，你可以按需开启。
+
+LobeHub 服务端会在运行时把统计脚本加入页面，因此 Docker、Docker Compose 以及其他部署方式都可以使用。设置对应服务的环境变量即可开启：
+
+| 服务               | 开启所需的环境变量                         |
+| ---------------- | --------------------------------- |
+| Google Analytics | `GOOGLE_ANALYTICS_MEASUREMENT_ID` |
+| PostHog          | `POSTHOG_KEY`                     |
+| Umami            | `UMAMI_WEBSITE_ID`                |
+
+设置环境变量并重启 LobeHub 后，在浏览器中打开 LobeHub，再到对应服务的控制台确认出现了这次访问。
+
+全部配置项（例如自托管的 PostHog 或 Umami 地址）见 [数据统计环境变量](/zh/docs/self-hosting/environment-variables/analytics)。

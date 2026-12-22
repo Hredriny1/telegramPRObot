@@ -1,0 +1,17 @@
+{
+  "name": "@lobechat/tool-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "dependencies": {
+    "@lobechat/prompts": "workspace:*",
+    "@lobechat/utils": "workspace:*",
+    "path-browserify-esm": "*"
+  },
+  "devDependencies": {
+    "@lobechat/types": "workspace:*"
+  }
+}

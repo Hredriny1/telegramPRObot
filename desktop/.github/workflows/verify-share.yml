@@ -1,0 +1,256 @@
+# PR-time guard for the share micro app (apps/share). The deployed worker is
+# built with the private business overlay, so same-repo PRs overlay it (repo
+# name comes from the OVERLAY_REPOSITORY variable and access from a LobeHub bot
+# GitHub App token — never hardcoded) and upload a preview version.
+# Without that configuration — fork PRs included — the workflow builds with the
+# open-source business stubs and dry-runs the worker upload as a pure
+# compile/size guard. The production deploy lives in the overlay repository,
+# which carries its own verify-share workflow for PRs on its side.
+#
+# The share graph spans the conversation stack, so most PRs reach it. Those get
+# the build and the dry-run guard only; the preview is uploaded and commented
+# when apps/share or its build tooling changed, or when the PR carries the
+# `trigger:build-share` label — which also forces a build the inputs missed.
+name: Verify Share
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+concurrency:
+  # Any other label starts a run whose job is skipped; its own group keeps it
+  # from cancelling a build in progress.
+  group: verify-share-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'trigger:build-share' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.action != 'labeled' || github.event.label.name == 'trigger:build-share'
+    runs-on: ubuntu-latest
+    env:
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      USE_OVERLAY: ${{ github.event.pull_request.head.repo.full_name == github.repository && vars.OVERLAY_REPOSITORY != '' && secrets.LOBEHUB_BOT_APP_PRIVATE_KEY != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The share deploy runs in the overlay repository, whose artifacts this
+      # repo cannot read — so the manifest comes from the last successful run
+      # of THIS workflow instead. First run: no manifest, build.
+      - name: Resolve last successful verify
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(gh run list --repo "${{ github.repository }}" \
+            --workflow verify-share.yml --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId' || true)
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+
+      - name: Download last build-inputs manifest
+        id: manifest
+        if: steps.base.outputs.run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh run download "${{ steps.base.outputs.run_id }}" --repo "${{ github.repository }}" \
+            -n share-build-inputs -D /tmp/share-manifest; then
+            # An overlay build records this repo's files under the submodule
+            # prefix (`lobehub/src/...`); strip it so the manifest exact-matches
+            # this repo's own diff paths. Overlay-only entries survive
+            # unprefixed and simply never match here.
+            sed -i 's#^lobehub/##' /tmp/share-manifest/build-inputs.txt
+            echo "path=/tmp/share-manifest/build-inputs.txt" >> "$GITHUB_OUTPUT"
+          else
+            echo "no manifest artifact on last successful run"
+          fi
+
+      # Without a manifest the script still builds, and still decides the preview
+      # from the changed paths.
+      - name: Detect share input changes
+        id: detect
+        env:
+          BUILD_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'trigger:build-share') }}
+          SHARE_MANIFEST: ${{ steps.manifest.outputs.path }}
+        run: |
+          if [ "$BUILD_LABEL" = 'true' ]; then
+            echo "trigger:build-share label — building with a preview"
+            printf 'should_build=true\nshould_preview=true\n' >> "$GITHUB_OUTPUT"
+          else
+            node apps/share/scripts/should-build.mjs \
+              "origin/${{ github.base_ref }}" HEAD
+          fi
+
+      - name: Create overlay token
+        id: overlay-token
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY == 'true'
+        uses: ./.github/actions/overlay-token
+        with:
+          app-id: ${{ vars.LOBEHUB_BOT_APP_ID }}
+          private-key: ${{ secrets.LOBEHUB_BOT_APP_PRIVATE_KEY }}
+          repository: ${{ vars.OVERLAY_REPOSITORY }}
+
+      # Cross-repository dependency or API changes can need a matching overlay
+      # branch before either side can merge. Pin that branch with an HTML
+      # comment in the pull request body: `<!-- overlay-ref: branch/name -->`.
+      - name: Resolve pinned overlay branch
+        id: overlay-ref
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OVERLAY_REPOSITORY: ${{ vars.OVERLAY_REPOSITORY }}
+          OVERLAY_TOKEN: ${{ steps.overlay-token.outputs.token }}
+        run: |
+          set -euo pipefail
+
+          # Read the live body rather than the event payload: the pin is often
+          # added after the cross-repository sibling branch exists.
+          body="$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}" --jq '.body // ""')"
+          overlay_ref="$(PR_BODY="$body" node .github/scripts/resolveOverlayRef.mjs)"
+          ref=""
+          if [ -n "$overlay_ref" ]; then
+            remote="https://x-access-token:${OVERLAY_TOKEN}@github.com/${OVERLAY_REPOSITORY}.git"
+            set +e
+            # Use the overlay token without the checkout action’s repository-scoped auth header.
+            git -c http.https://github.com/.extraheader= ls-remote --exit-code "$remote" "refs/heads/${overlay_ref}" >/dev/null 2>&1
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              ref="$overlay_ref"
+              echo "Using overlay branch '$ref' pinned by the pull request body"
+            elif [ "$status" -eq 2 ]; then
+              echo "::warning::Pull request body pins missing overlay branch '$overlay_ref'; using its default branch"
+            else
+              echo "::error::Could not query overlay branch '$overlay_ref'"
+              exit 1
+            fi
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Overlay business repository
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY == 'true'
+        uses: ./.github/actions/business-overlay
+        with:
+          overlay-ref: ${{ steps.overlay-ref.outputs.ref }}
+          overlay-repository: ${{ vars.OVERLAY_REPOSITORY }}
+          overlay-token: ${{ steps.overlay-token.outputs.token }}
+
+      - name: Setup environment
+        if: steps.detect.outputs.should_build == 'true'
+        uses: ./.github/actions/setup-env
+
+      - name: Install deps (overlay workspace)
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY == 'true'
+        # pnpm, not bun: the overlay root's `pnpm.overrides` is what redirects
+        # `@lobechat/business-*` onto the overlay packages, and its workspace
+        # list is the only one that includes `lobehub/apps/share`.
+        run: cd .. && pnpm install
+
+      - name: Install deps (open-source workspace)
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY != 'true'
+        run: pnpm install
+
+      - name: Build share (business overlay)
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY == 'true'
+        env:
+          # NODE_ENV is load-bearing: vite.config.rr.mts takes its dev branch otherwise and
+          # discards VITE_CDN_BASE without failing. A preview serves its own assets from its
+          # own workers.dev origin, the way production serves them from the CDN — never
+          # same-origin, because the gateway routes /assets to the landing target.
+          NODE_ENV: production
+          VITE_CDN_BASE: https://pr${{ github.event.pull_request.number }}-lobehub-share-preview.lobeobjects-tg.workers.dev/
+        # `build:share` is the overlay repo's own build entry (tsconfig project,
+        # SSR stub list) — invoking it keeps that knowledge over there.
+        run: |
+          cd ..
+          bun run build:share
+          printf '/*\n  Access-Control-Allow-Origin: *\n' > lobehub/apps/share/build/client/_headers
+
+      - name: Build share (open-source stubs)
+        if: steps.detect.outputs.should_build == 'true' && env.USE_OVERLAY != 'true'
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: bun run build:rr
+        working-directory: apps/share
+
+      - name: Upload build-inputs manifest
+        if: steps.detect.outputs.should_build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: share-build-inputs
+          path: apps/share/build-inputs.txt
+          retention-days: 90
+
+      - name: Upload preview version and validate worker bundle
+        if: steps.detect.outputs.should_build == 'true'
+        # Explicit `bash` rather than the default shell, whose lack of pipefail would let a
+        # wrangler failure pass as a green step through the `tee`.
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          PREVIEW: ${{ steps.detect.outputs.should_preview == 'true' && env.SAME_REPO == 'true' }}
+        run: |
+          if [ "$PREVIEW" = 'true' ]; then
+            set -- --preview-alias "pr${PR}" --tag "${HEAD_SHA::7}" \
+              --message "PR-${PR} ${GITHUB_ACTOR} ${GITHUB_REPOSITORY}@${HEAD_SHA::7} run ${GITHUB_RUN_ID}"
+          else
+            set -- --dry-run
+          fi
+          # Previews go to a sibling `-preview` Worker, never to the production script:
+          # Cloudflare only rolls back to the 100 most recently uploaded versions, and PR
+          # uploads onto the real script would push its deployed versions out of that
+          # window within a day.
+          node_modules/.bin/wrangler versions upload \
+            --name lobehub-share-preview \
+            --config build/server/wrangler.json "$@" | tee /tmp/upload.log
+          gzip_kib=$(grep -Eo 'gzip: [0-9.]+ KiB' /tmp/upload.log | grep -Eo '[0-9.]+' | head -1)
+          echo "worker gzip size: ${gzip_kib} KiB"
+          if [ -n "$gzip_kib" ] && [ "$(printf '%.0f' "$gzip_kib")" -gt 8192 ]; then
+            echo "::error::worker bundle ${gzip_kib} KiB gzip exceeds the 8 MiB guard (plan limit is 10 MiB)"
+            exit 1
+          fi
+          if [ "$PREVIEW" = 'true' ]; then
+            echo "Preview: https://pr${PR}-lobehub-share-preview.lobeobjects-tg.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          fi
+        working-directory: apps/share
+
+      - name: Comment the preview URL
+        if: steps.detect.outputs.should_preview == 'true' && env.SAME_REPO == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Matched on a marker rather than `gh pr comment --edit-last`, which edits the
+          # last comment by this actor — and other workflows in this repo comment as the
+          # same bot, so it would rewrite one of theirs.
+          marker='<!-- share-preview -->'
+          if [ -n "${OVERLAY_REF:-}" ]; then
+            build_note="Built with the business overlay @ ${OVERLAY_REF} — the same surfaces the deployed worker renders."
+          else
+            build_note="Built with the open-source business stubs — overlay surfaces render their fallback here."
+          fi
+          body="${marker}
+          ### Share preview
+
+          <https://pr${PR}-lobehub-share-preview.lobeobjects-tg.workers.dev>
+
+          A version, not a deployment: it takes no production traffic. ${build_note}"
+          id=$(gh api "repos/${REPO}/issues/${PR}/comments" --paginate \
+            --jq "map(select(.body | startswith(\"${marker}\"))) | .[0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body" > /dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR}/comments" -f body="$body" > /dev/null
+          fi
