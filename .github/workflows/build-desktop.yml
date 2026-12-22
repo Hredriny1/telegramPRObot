@@ -10,26 +10,28 @@ jobs:
   make-portable:
     runs-on: windows-latest
     steps:
-      - name: Download official setup
-        run: |
-          curl -L -o LobeHub-setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
-          dir
-
-      - name: Extract NSIS installer
+      - name: Download and extract
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path extract | Out-Null
-          7z x LobeHub-setup.exe -oextract -y
-          Write-Host "=== Extracted ==="
-          Get-ChildItem extract -Recurse -Filter *.exe | Select-Object -First 10 | ForEach-Object { $_.FullName }
+          curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
+          7z x setup.exe -oextract -y
+          Write-Host "=== After first extract ==="
+          Get-ChildItem extract | ForEach-Object { $_.Name }
+          if (Test-Path extract\app-64.7z) {
+            7z x extract\app-64.7z -oapp -y
+          } elseif (Test-Path extract\app-32.7z) {
+            7z x extract\app-32.7z -oapp -y
+          } else {
+            Write-Host "No app-*.7z found, using extract folder"
+            Move-Item extract app
+          }
+          Write-Host "=== App contents ==="
+          Get-ChildItem app -Recurse -Filter *.exe | Select-Object -First 5 | ForEach-Object { $_.FullName }
 
       - name: Create portable zip
         shell: pwsh
         run: |
-          $appDir = Get-ChildItem extract -Recurse -Directory -Filter "app" | Select-Object -First 1
-          if (-not $appDir) { $appDir = Get-ChildItem extract -Directory | Select-Object -First 1 }
-          Write-Host "App dir: $($appDir.FullName)"
-          Compress-Archive -Path "$($appDir.FullName)\*" -DestinationPath "C:\LobeHub-portable.zip" -Force
+          Compress-Archive -Path "app\*" -DestinationPath "C:\LobeHub-portable.zip" -Force
           Write-Host "Zip size: $((Get-Item C:\LobeHub-portable.zip).Length)"
 
       - name: Create Release
