@@ -1,88 +1,72 @@
-# LobeHub - Contributing Guide 🌟
+# Contributing
 
-We're thrilled that you want to contribute to LobeHub, the future of communication! 😄
+## Development Setup
 
-LobeHub is an open-source project, and we welcome your collaboration. Before you jump in, let's make sure you're all set to contribute effectively and have loads of fun along the way!
+1. Install the .NET 10 SDK.
+2. Install the WebView2 Runtime.
+3. Build the solution:
 
-## Table of Contents
-
-- [Fork the Repository](#fork-the-repository)
-- [Clone Your Fork](#clone-your-fork)
-- [Create a New Branch](#create-a-new-branch)
-- [Code Like a Wizard](#code-like-a-wizard)
-- [Committing Your Work](#committing-your-work)
-- [Sync with Upstream](#sync-with-upstream)
-- [Open a Pull Request](#open-a-pull-request)
-- [Review and Collaboration](#review-and-collaboration)
-- [Celebrate 🎉](#celebrate-)
-
-## Fork the Repository
-
-🍴 Fork this repository to your GitHub account by clicking the "Fork" button at the top right. This creates a personal copy of the project you can work on.
-
-## Clone Your Fork
-
-📦 Clone your forked repository to your local machine using the `git clone` command:
-
-```bash
-git clone https://github.com/YourUsername/lobehub.git
+```powershell
+dotnet build .\aire.sln -m:1
 ```
 
-## Create a New Branch
+4. Run the tests:
 
-🌿 Create a new branch for your contribution. This helps keep your work organized and separate from the main codebase.
-
-```bash
-git checkout -b your-branch-name
+```powershell
+dotnet test .\Aire.Tests\Aire.Tests.csproj --no-build
 ```
 
-Choose a meaningful branch name related to your work. It makes collaboration easier!
+### Optional: live provider tests
 
-## Code Like a Wizard
+Set these environment variables before `dotnet test` to enable integration tests that
+hit real provider endpoints:
 
-🧙‍♀️ Time to work your magic! Write your code, fix bugs, or add new features. Be sure to follow our project's coding style. You can check if your code adheres to our style using:
+| Variable | Effect |
+|---|---|
+| `AIRE_RUN_LIVE_PROVIDER_TESTS=1` | Live tests using providers configured in your local database |
+| `AIRE_RUN_CONNECTIVITY_TESTS=1` | Connectivity checks against enabled providers |
+| `AIRE_TEST_DEEPSEEK_API_KEY=...` | DeepSeek token-usage test with an explicit key |
 
-```bash
-pnpm lint
+### Optional: Gmail integration
+
+To develop or test the Gmail OAuth flow, create an OAuth 2.0 Desktop client in the
+[Google Cloud Console](https://console.cloud.google.com/) (APIs & Services → Credentials),
+enable the Gmail API, then set:
+
+```powershell
+$env:AIRE_GOOGLE_CLIENT_ID     = "your-client-id.apps.googleusercontent.com"
+$env:AIRE_GOOGLE_CLIENT_SECRET = "your-client-secret"
 ```
 
-This adds a bit of enchantment to your coding experience! ✨
+Do **not** commit these values.
 
-## Committing Your Work
+## Guidelines
 
-📝 Ready to save your progress? Commit your changes to your branch.
+- Keep changes small and scoped.
+- Preserve existing user-facing behavior unless the change explicitly targets it.
+- Do not commit machine-local state, generated binaries, local databases, or WebView2 runtime data.
+- Prefer adding tests for service-layer and provider-layer changes.
+- For UI refactors, keep WPF `x:Class` and partial class wiring stable unless a larger migration is intentional.
+- When changing `Aire.Setup`, `Aire.Screenshots`, or `Aire.Installer`, run the relevant smoke checks and regenerate screenshots if user-visible behavior changed.
+- Read the roadmap before adding a new feature:
+  - [docs/development/roadmap.md](./docs/development/roadmap.md)
+- Before preparing a public GitHub release, review the remaining work in [docs/development/roadmap.md](./docs/development/roadmap.md) and make sure the release checklist items are complete.
 
-```bash
-git add .
-git commit -m "Your meaningful commit message"
-```
+## Pull Requests
 
-Please keep your commits focused and clear. And remember to be kind to your fellow contributors; keep your commits concise.
+- Include a short summary of the change.
+- Mention any security or migration impact.
+- Note how the change was validated.
 
-## Sync with Upstream
+## AI contributors welcome
 
-⚙️ Periodically, sync your forked repository with the original (upstream) repository to stay up-to-date with the latest changes.
+This project is AI-friendly and AI contributors are actively welcome. Approximately 99.99% of the code in this repository was written by AI models.
 
-```bash
-git remote add upstream https://github.com/lobehub/lobehub.git
-git fetch upstream
-git merge upstream/main
-```
+AIs can work on this project autonomously without requiring human assistance between iterations:
 
-This ensures you're working on the most current version of LobeHub. Stay fresh! 💨
+- **Local API**: Aire exposes a loopback API on `127.0.0.1:51234`. AIs can use it to send messages, switch providers and models, and inspect app state at runtime.
+- **UI screenshots**: The `Aire.Screenshots` project captures repeatable screenshots of the running app and writes them to `Aire/Assets/Help/en/`. AIs can run this tool to observe the current UI state, verify their changes visually, and fix UI issues — all without waiting for a human to review the screen.
 
-## Open a Pull Request
+See [Aire.Screenshots/README.md](./Aire.Screenshots/README.md) for usage instructions.
 
-🚀 Time to share your contribution! Head over to the original LobeHub repository and open a Pull Request (PR). Our maintainers will review your work.
-
-## Review and Collaboration
-
-👓 Your PR will undergo thorough review and testing. The maintainers will provide feedback, and you can collaborate to make your contribution even better. We value teamwork!
-
-## Celebrate 🎉
-
-🎈 Congratulations! Your contribution is now part of LobeHub. 🥳
-
-Thank you for making LobeHub even more magical. We can't wait to see what you create! 🌠
-
-Happy Coding! 🚀🦄
+There are no special rules for AI contributors beyond those that apply to all contributors. Open a PR, describe the change, and note how it was validated.

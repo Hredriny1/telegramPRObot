@@ -1,4 +1,4 @@
-name: Make LobeHub Portable EXE
+name: Build Desktop (Aire Portable)
 
 on:
   workflow_dispatch:
@@ -6,52 +6,56 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/build-desktop.yml'
+      - 'desktop/**'
 
 permissions:
   contents: write
 
 jobs:
-  make-portable:
+  build-portable:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
     steps:
-      - name: Download and extract with better method
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore aire.sln
+
+      - name: Publish portable single-file
         shell: pwsh
         run: |
-          curl -L -o setup.exe "https://github.com/lobehub/lobehub/releases/download/v2.3.12-canary.3/LobeHub-2.3.12-canary.3-setup.exe"
-          # Try extracting with 7z using NSIS specific options
-          7z x setup.exe -oextract -y
-          Write-Host "=== Extract listing ==="
-          Get-ChildItem extract -Recurse | Select-Object -First 20 | ForEach-Object { $_.FullName }
-          # Look for any .7z or large files
-          Get-ChildItem extract -Recurse -File | Sort-Object Length -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Name) $($_.Length)" }
+          dotnet publish Aire/Aire.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -o publish
+          Write-Host "=== Published ==="
+          Get-ChildItem publish | ForEach-Object { $_.Name + " " + $_.Length }
 
-      - name: Try to get the actual app
+      - name: Package
         shell: pwsh
         run: |
-          # NSIS installers often have the app in $PLUGINSDIR or as solid archive
-          # Use a different approach: run the installer silently to a temp dir if possible, or use innoextract-like
-          # Fallback: create a portable by wrapping the setup itself with a note
-          # Better: download and use the official setup as the "portable" for now, and also try to extract resources
-          New-Item -ItemType Directory -Force -Path out | Out-Null
-          Copy-Item setup.exe out\LobeHub-setup.exe
-          # Create a simple portable launcher that runs the setup in portable mode if supported
-          @"
-@echo off
-echo LobeHub - run the setup or extract manually
-echo For portable, use the setup.exe which can be run without full install on some systems
-pause
-"@ | Out-File out\README.txt -Encoding ascii
-          Compress-Archive -Path out\* -DestinationPath "C:\LobeHub-portable.zip" -Force
-          Copy-Item setup.exe "C:\LobeHub-portable.exe"
-          Write-Host "Created portable exe (setup renamed) and zip"
+          $exe = Get-ChildItem publish -Filter "Aire.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Aire.exe not found" }
+          Copy-Item $exe.FullName "C:\Aire-portable.exe"
+          Compress-Archive -Path publish\* -DestinationPath "C:\Aire-portable.zip" -Force
+          Write-Host "EXE size: $((Get-Item C:\Aire-portable.exe).Length)"
+          Write-Host "ZIP size: $((Get-Item C:\Aire-portable.zip).Length)"
 
-      - name: Release
+      - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: lobehub-portable-exe-${{ github.run_number }}
-          name: LobeHub Portable EXE ${{ github.run_number }}
+          tag_name: aire-portable-${{ github.run_number }}
+          name: Aire Portable ${{ github.run_number }}
           files: |
-            C:\LobeHub-portable.exe
-            C:\LobeHub-portable.zip
+            C:\Aire-portable.exe
+            C:\Aire-portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,1 +1,0 @@
-ALTER TABLE "push_tokens" ADD COLUMN IF NOT EXISTS "app" text DEFAULT 'lobehub' NOT NULL;
