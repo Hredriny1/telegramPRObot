@@ -1,4 +1,4 @@
-name: Build Desktop (LobeHub)
+name: Build Desktop (LobeHub Portable)
 
 on:
   workflow_dispatch:
@@ -28,31 +28,37 @@ jobs:
         run: npm install -g pnpm@10
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile=false
-        timeout-minutes: 20
+        run: |
+          pnpm install --frozen-lockfile=false
+          pnpm add -w zod-compiler@^2.0.7 --ignore-workspace-root-check || true
+          cd apps/desktop && pnpm add zod-compiler@^2.0.7 || true
+        timeout-minutes: 25
 
-      - name: Build Windows package
-        run: npm run package:win --prefix=./apps/desktop
-        timeout-minutes: 30
+      - name: Build Windows portable
+        run: |
+          cd apps/desktop
+          npm run build:main || true
+          npx electron-builder --win portable --config electron-builder.mjs --publish never
+        timeout-minutes: 40
 
-      - name: Find and copy portable/setup exe
+      - name: Find portable exe
         shell: pwsh
         run: |
           $exes = Get-ChildItem -Recurse apps\desktop\release -Filter *.exe -ErrorAction SilentlyContinue
-          if (-not $exes) { $exes = Get-ChildItem -Recurse apps\desktop -Filter *.exe -ErrorAction SilentlyContinue }
-          Write-Host "Found exes:"
+          Write-Host "Found:"
           $exes | ForEach-Object { Write-Host $_.FullName }
-          $portable = $exes | Where-Object { $_.Name -notmatch "setup|installer" } | Select-Object -First 1
+          $portable = $exes | Where-Object { $_.Name -match "portable|Portable" } | Select-Object -First 1
+          if (-not $portable) { $portable = $exes | Where-Object { $_.Name -notmatch "setup|installer" } | Select-Object -First 1 }
           if (-not $portable) { $portable = $exes | Select-Object -First 1 }
           if (-not $portable) { throw "No exe found" }
-          Copy-Item $portable.FullName "C:\LobeHub.exe"
-          Write-Host "Selected: $($portable.FullName) size=$((Get-Item C:\LobeHub.exe).Length)"
+          Copy-Item $portable.FullName "C:\LobeHub-portable.exe"
+          Write-Host "Portable: $($portable.FullName) size=$((Get-Item C:\LobeHub-portable.exe).Length)"
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: lobehub-${{ github.run_number }}
-          name: LobeHub ${{ github.run_number }}
-          files: C:\LobeHub.exe
+          tag_name: lobehub-portable-${{ github.run_number }}
+          name: LobeHub Portable ${{ github.run_number }}
+          files: C:\LobeHub-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
