@@ -10,11 +10,11 @@ function fill(node, m) {
   node.textContent = '';
   m.content.split('```').forEach((part, i) =>
     node.append(i % 2 ? el('pre', part.replace(/^[\w+-]*\n/, '')) : document.createTextNode(part)));
-  if (m.via === 'Groq') node.append(el('small', 'Ответ через Groq'));
+  if (m.via) node.append(el('small', 'Через ' + m.via));
   node.classList.toggle('wait', busy[cur] === m);
 }
 function render() {
-  $('#title').textContent = cur === 'dev' ? 'Dev AI' : 'NVIDIA AI';
+  $('#title').textContent = cur === 'dev' ? 'Dev AI' : 'AI';
   all('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === cur));
   all('.tab').forEach(b => { b.hidden = cur !== 'dev'; b.classList.toggle('on', b.dataset.t === tab); });
   $('#log').hidden = !!tab; $('#data').hidden = !tab; $('footer').hidden = !!tab;
@@ -36,19 +36,11 @@ async function send() {
   let res;
   try { res = id === 'dev' ? await api.dev(text) : await api.ask(id, history); }
   catch (e) { res = { error: e.message }; }
-  if (id === 'dev') reply.content = res.error || res.text || 'No response';
-  else if (res.error) { reply.content += (reply.content ? '\n\n' : '') + res.error; reply.failed = true; }
+  if (res.error) { reply.content = res.error; reply.failed = true; }
+  else { reply.content = res.text || 'No response'; }
   reply.via = res.via;
   delete busy[id]; save(); render();
 }
-api.onChunk((id, t) => {
-  if (!busy[id]) return;
-  busy[id].content += t;
-  if (id !== cur || tab) return;
-  const s = $('#scroll'), bottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
-  fill($('#log').lastChild, busy[id]);
-  if (bottom) s.scrollTop = s.scrollHeight;
-});
 async function openTab(name) {
   tab = name; render();
   if (!name) return;
@@ -67,7 +59,7 @@ $('#show').onclick = () => panel(false);
 all('[data-c]').forEach(b => b.onclick = () => { cur = b.dataset.c; tab = ''; render(); $('#input').focus(); });
 all('.tab').forEach(b => b.onclick = () => openTab(b.dataset.t));
 $('#new').onclick = () => { if (busy[cur]) return; chats[cur] = []; tab = ''; save(); render(); };
-$('#send').onclick = () => busy[cur] ? cur !== 'dev' && api.stop(cur) : send();
+$('#send').onclick = () => send();
 $('#input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
 $('#input').oninput = e => { e.target.style.height = ''; e.target.style.height = e.target.scrollHeight + 'px'; };
 render();

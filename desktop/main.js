@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
+const https = require('https');
 
 for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
   const f = d && path.join(d, '.env');
@@ -13,10 +14,6 @@ const E = process.env;
 
 // Ключи разделены, чтобы portable работал без .env
 const P = {
-  GROQ_API_KEY: ['Z3NrX0JSSmhLa2xtZWNNVTZTMTdFS2Y3V0dkeW', 'IzRllGMVZxbm5HNEpGR2d5WmFLTzBvNmQ5Rnc='],
-  GROQ_API_KEY_DEV: ['Z3NrX25uQkcxS2dZSkozRmJkT0F0V3JtV0dkeW', 'IzRllrRXFKejhJNDh2TjJDMGxyaHRxb05Kank='],
-  GROQ_MODEL: ['b3BlbmFpL2dwdC1vc3MtMTIwYg=='],
-  GROQ_MODEL_DEV: ['b3BlbmFpL2dwdC1vc3MtMTIwYg=='],
   BOT_API_URL: ['aHR0cHM6Ly90ZWxlZ3JhbXByb2JvdC1wcm9kdWN0aW9uLnVwLnJhaWx3YXkuYXBw'],
   APP_TOKEN: ['ODcxNDEwZGFuaWw='],
   SUPABASE_URL: ['aHR0cHM6Ly9wY2ZxaXBscXV0Ymtla2tyaXZ0Yi5zdXBhYmFzZS5jbw=='],
@@ -32,77 +29,70 @@ function get(key) {
   try { return Buffer.from(b64, 'base64').toString(); } catch { return ''; }
 }
 
-const running = new Map();
-
-ipcMain.handle('ask', async (ev, id, messages) => {
-  const ctl = new AbortController(); running.set(id, ctl);
-  const key = get('GROQ_API_KEY');
-  const model = get('GROQ_MODEL');
-  if (!key) return { error: 'Нет GROQ_API_KEY' };
-
-  const errors = [];
-  try {
-    let got = false;
-    const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
-    try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST', signal: ctl.signal,
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, messages, stream: true, max_tokens: 4096 })
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      let buf = ''; const dec = new TextDecoder();
-      for await (const part of res.body) {
-        buf += dec.decode(part, { stream: true });
-        const lines = buf.split('\n'); buf = lines.pop();
-        for (const line of lines) {
-          if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
-          const t = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content;
-          if (t) { got = true; clearTimeout(timer); ev.sender.send('chunk', id, t); }
+function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(body);
+    const options = {
+      hostname,
+      port: 443,
+      path: endpoint,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+        ...extraHeaders,
+      },
+    };
+    const req = https.request(options, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => { raw += chunk; });
+      res.on('end', () => {
+        try {
+          const json = JSON.parse(raw);
+          resolve({ status: res.statusCode, data: json });
+        } catch (e) {
+          resolve({ status: res.statusCode, data: { error: raw || 'invalid response' } });
         }
-      }
-      if (!got) throw new Error('пустой ответ');
-      return { via: 'Groq' };
-    } catch (e) {
-      if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { via: 'Groq' };
-      errors.push(e.message);
-    } finally { clearTimeout(timer); }
-    return { error: errors.join('\n') || 'Ошибка Groq' };
-  } finally { running.delete(id); }
+      });
+    });
+    req.on('error', (err) => reject(err));
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('timeout')); });
+    req.write(data);
+    req.end();
+  });
+}
+
+function railwayRequest(endpoint, body = {}) {
+  const host = get('BOT_API_URL').replace(/^https?:\/\//, '');
+  return httpsRequest(host, endpoint, body, { 'X-App-Token': get('APP_TOKEN') });
+}
+
+// Обычный AI через бота: command = "ai <сообщение>"
+ipcMain.handle('ask', async (ev, id, messages) => {
+  const last = messages[messages.length - 1];
+  const text = last?.content || '';
+  try {
+    const res = await railwayRequest('/webhook/api/command', { command: `ai ${text}` });
+    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+      return { text: res.data.result || res.data.text, via: 'Bot' };
+    }
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+  } catch (err) {
+    return { error: err.message };
+  }
 });
 
-ipcMain.on('stop', (_e, id) => running.get(id)?.abort('stop'));
-
+// Dev AI через бота
 ipcMain.handle('dev', async (ev, command) => {
-  const key = get('GROQ_API_KEY_DEV');
-  if (key) {
-    try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: get('GROQ_MODEL_DEV'),
-          messages: [{ role: 'user', content: command }],
-          stream: false,
-          max_tokens: 2048
-        })
-      });
-      const data = await res.json();
-      const text = data.choices?.[0]?.message?.content;
-      if (text) return { text, via: 'Groq Dev' };
-      return { error: 'Groq Dev: пустой ответ' };
-    } catch (e) {
-      return { error: 'Groq Dev: ' + e.message };
-    }
-  }
   try {
-    const res = await fetch(`${get('BOT_API_URL')}/api/command`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-App-Token': get('APP_TOKEN') },
-      body: JSON.stringify({ command })
-    });
-    return await res.json();
-  } catch (e) { return { error: e.message }; }
+    const res = await railwayRequest('/webhook/api/devai', { message: command });
+    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+      return { text: res.data.result || res.data.text, via: 'Bot Dev' };
+    }
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+  } catch (err) {
+    return { error: err.message };
+  }
 });
 
 ipcMain.handle('table', async (_e, table) => {
