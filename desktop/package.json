@@ -1,31 +1,22 @@
 {
   "name": "telegrampro-desktop",
-  "version": "1.0.0",
-  "description": "TelegramPRO Desktop — NVIDIA AI + Dev AI + Supabase",
-  "main": "./out/main/main.js",
+  "version": "2.0.0",
+  "main": "main.js",
   "license": "MIT",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "preview": "electron-vite preview",
-    "build:win": "npm run build && electron-builder --win --portable"
-  },
-  "dependencies": {
-    "@electron-toolkit/utils": "^4.0.0",
-    "@supabase/supabase-js": "^2.47.10",
-    "lucide-react": "^0.460.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "start": "electron .",
+    "build:win": "electron-builder --win portable"
   },
   "devDependencies": {
-    "@types/react": "^19.0.2",
-    "@types/react-dom": "^19.0.2",
-    "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
-    "electron-builder": "^25.1.8",
-    "electron-vite": "^2.3.0",
-    "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "pro.telegram.desktop",
+    "files": ["main.js", "preload.js", "index.html", "app.js"],
+    "win": {
+      "target": "portable",
+      "artifactName": "TelegramPRO-Desktop-${version}-portable.exe"
+    }
   }
 }
