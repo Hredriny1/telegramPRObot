@@ -32,11 +32,6 @@ jobs:
         run: npm run build:win
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          BOT_API_URL: https://telegramprobot-production.up.railway.app
-          APP_TOKEN: ${{ secrets.APP_TOKEN }}
 
       - name: Find and upload portable
         shell: pwsh
@@ -53,12 +48,12 @@ jobs:
           tag_name: desktop-${{ github.run_number }}
           name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
-            Portable desktop app.
-            - NVIDIA AI (OpenRouter)
-            - Dev AI → bot HTTP API (/api/command)
-            - Supabase table viewer
+            Portable desktop app (simple Electron).
+            - NVIDIA AI + Groq fallback (streaming)
+            - Dev AI → bot /api/command
+            - Supabase tables (user_start, bans)
             
-            Download and run the portable exe.
+            Put .env next to the exe with your keys.
           files: C:\TelegramPRO-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
