@@ -9,16 +9,17 @@ for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
   }
 }
 const E = process.env, running = new Map();
-const providers = () => [
-  ['NVIDIA', 'https://integrate.api.nvidia.com/v1', E.NVIDIA_API_KEY, E.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b'],
-  ['Groq', 'https://api.groq.com/openai/v1', E.GROQ_API_KEY, E.GROQ_MODEL || 'openai/gpt-oss-120b']
-].filter(p => p[2]);
+
+// Обычный чат — Groq (GROQ_API_KEY)
+// Dev AI — либо через бота, либо прямой Groq (GROQ_API_KEY_DEV)
+const groqChat = (key, model) => key ? [['Groq', 'https://api.groq.com/openai/v1', key, model || 'openai/gpt-oss-120b']] : [];
 
 ipcMain.handle('ask', async (ev, id, messages) => {
   const ctl = new AbortController(); running.set(id, ctl);
+  const providers = groqChat(E.GROQ_API_KEY, E.GROQ_MODEL);
   const errors = [];
   try {
-    for (const [name, url, key, model] of providers()) {
+    for (const [name, url, key, model] of providers) {
       let got = false;
       const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
       try {
@@ -46,13 +47,32 @@ ipcMain.handle('ask', async (ev, id, messages) => {
         if (got || ctl.signal.aborted) break;
       } finally { clearTimeout(timer); }
     }
-    return { error: errors.join('\n') || 'Добавьте NVIDIA_API_KEY или GROQ_API_KEY в файл .env и перезапустите.' };
+    return { error: errors.join('\n') || 'Добавьте GROQ_API_KEY в файл .env и перезапустите.' };
   } finally { running.delete(id); }
 });
 ipcMain.on('stop', (_e, id) => running.get(id)?.abort('stop'));
 
-// Dev AI: та же логика, что в репозитории
-ipcMain.handle('dev', async (_e, command) => {
+// Dev AI: попытка прямого Groq (GROQ_API_KEY_DEV), иначе через бота
+ipcMain.handle('dev', async (ev, command) => {
+  if (E.GROQ_API_KEY_DEV) {
+    // Прямой вызов Groq для Dev AI
+    const messages = [{ role: 'user', content: command }];
+    const ctl = new AbortController();
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', signal: ctl.signal,
+        headers: { Authorization: `Bearer ${E.GROQ_API_KEY_DEV}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: E.GROQ_MODEL_DEV || 'openai/gpt-oss-120b', messages, stream: false, max_tokens: 2048 })
+      });
+      const data = await res.json();
+      const text = data.choices?.[0]?.message?.content;
+      if (text) return { text, via: 'Groq Dev' };
+      return { error: 'Groq Dev: пустой ответ' };
+    } catch (e) {
+      return { error: 'Groq Dev: ' + e.message };
+    }
+  }
+  // fallback к боту
   try {
     const res = await fetch(`${E.BOT_API_URL || 'https://telegramprobot-production.up.railway.app'}/api/command`, {
       method: 'POST',
@@ -62,6 +82,7 @@ ipcMain.handle('dev', async (_e, command) => {
     return await res.json();
   } catch (e) { return { error: e.message }; }
 });
+
 ipcMain.handle('table', async (_e, table) => {
   if (!['user_start', 'bans'].includes(table)) return { error: 'Неизвестная таблица' };
   if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY) return { error: 'Supabase не настроен в .env' };
