@@ -79,7 +79,7 @@ ipcMain.handle('ask', async (ev, id, messages) => {
   const last = messages[messages.length - 1];
   const text = last?.content || '';
   try {
-    const res = await railwayRequest('/webhook/api/command', { command: `ai ${text}` });
+    const res = await railwayRequest('/api/command', { command: `ai ${text}` });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { text: res.data.result || res.data.text, via: 'Bot' };
     }
@@ -91,7 +91,7 @@ ipcMain.handle('ask', async (ev, id, messages) => {
 
 ipcMain.handle('dev', async (ev, command) => {
   try {
-    const res = await railwayRequest('/webhook/api/devai', { message: command });
+    const res = await railwayRequest('/api/devai', { message: command });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { text: res.data.result || res.data.text, via: 'Bot Dev' };
     }

@@ -72,7 +72,6 @@ async def query_supabase(table: str, select: str = "*", limit: int = 50):
         logger.error("Supabase query error: %s", e)
         return []
 
-# HTTP API for Desktop
 async def handle_command(request):
     token = request.headers.get("X-App-Token", "")
     if APP_TOKEN and token != APP_TOKEN:
@@ -86,21 +85,39 @@ async def handle_command(request):
         if cmd.startswith("list "):
             table = cmd.split(" ", 1)[1]
             rows = await query_supabase(table)
-            return aiohttp_web.json_response({"text": str(rows)})
+            return aiohttp_web.json_response({"text": str(rows), "result": str(rows)})
 
-        # Add more commands here (ban, whois, etc.)
-        return aiohttp_web.json_response({"text": f"Command received: {cmd}"})
+        if cmd.startswith("ai "):
+            # Placeholder: real Groq call can be added later
+            text = cmd[3:].strip()
+            return aiohttp_web.json_response({"text": f"AI received: {text}", "result": f"AI received: {text}"})
+
+        return aiohttp_web.json_response({"text": f"Command received: {cmd}", "result": f"Command received: {cmd}"})
+    except Exception as e:
+        return aiohttp_web.json_response({"error": str(e)})
+
+async def handle_devai(request):
+    token = request.headers.get("X-App-Token", "")
+    if APP_TOKEN and token != APP_TOKEN:
+        return aiohttp_web.json_response({"error": "Unauthorized"}, status=401)
+    try:
+        data = await request.json()
+        msg = data.get("message", "").strip()
+        if not msg:
+            return aiohttp_web.json_response({"error": "No message"})
+        return aiohttp_web.json_response({"text": f"Dev AI: {msg}", "result": f"Dev AI: {msg}"})
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)})
 
 async def start_http():
     app = aiohttp_web.Application()
     app.router.add_post("/api/command", handle_command)
+    app.router.add_post("/api/devai", handle_devai)
     runner = aiohttp_web.AppRunner(app)
     await runner.setup()
     site = aiohttp_web.TCPSite(runner, "0.0.0.0", 8080)
     await site.start()
-    logger.info("HTTP API on port 8080")
+    logger.info("HTTP API on port 8080: /api/command, /api/devai")
 
 dp = Dispatcher()
 
