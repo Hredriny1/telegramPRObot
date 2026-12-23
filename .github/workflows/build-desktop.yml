@@ -48,12 +48,10 @@ jobs:
           tag_name: desktop-${{ github.run_number }}
           name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
-            Portable desktop app (simple Electron).
-            - NVIDIA AI + Groq fallback (streaming)
-            - Dev AI → bot /api/command
-            - Supabase tables (user_start, bans)
+            Portable desktop app.
+            Положи .env рядом с exe.
             
-            Put .env next to the exe with your keys.
+            Пример .env смотри в desktop/.env.example
           files: C:\TelegramPRO-portable.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
