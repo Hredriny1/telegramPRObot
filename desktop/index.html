@@ -1,1 +1,47 @@
-PLACEHOLDER_HTML
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>TelegramPRO</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box;margin:0}
+body{display:flex;height:100vh;background:#262624;color:#faf9f5;font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+button,textarea{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer;border-radius:8px;padding:7px 12px;text-align:left;transition:background .12s}
+button:hover,.on{background:#3a3936}
+:focus-visible{outline:2px solid #d97757}
+[hidden]{display:none!important}
+aside{width:260px;flex:none;background:#1f1e1d;border-right:1px solid #3a3936;padding:10px;display:flex;flex-direction:column;gap:4px;overflow:hidden;transition:width .2s,padding .2s,visibility .2s}
+body.closed aside{width:0;padding:10px 0;border:0;visibility:hidden}
+aside button{white-space:nowrap}
+aside p{color:#9c9a92;font-size:12px;padding:16px 12px 4px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px}
+header b{font-weight:600;margin-right:auto}
+#scroll{flex:1;overflow:auto;padding:0 20px}
+#log,#box,#data{max-width:740px;margin:0 auto;width:100%}
+.user{margin:18px 0 18px auto;width:fit-content;max-width:80%;background:#141413;padding:10px 16px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin:18px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-family:Georgia,serif;font-size:16px;line-height:1.7}
+.ai pre{background:#1f1e1d;border:1px solid #3a3936;border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 Consolas,monospace}
+.ai small{display:block;color:#9c9a92;font:12px "Segoe UI",sans-serif}
+.wait::after{content:"●";color:#d97757;animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.2}}
+#empty{font:32px Georgia,serif;text-align:center;margin-top:22vh}
+footer{padding:8px 20px 18px}
+#box{background:#30302e;border:1px solid #4a4945;border-radius:20px;padding:12px;display:flex;gap:10px;align-items:flex-end}
+textarea{flex:1;resize:none;outline:0;max-height:180px;padding:5px}
+#send{background:#d97757;color:#1f1e1d;font-weight:600}
+table{border-collapse:collapse;font-size:13px;width:100%}td,th{border:1px solid #3a3936;padding:6px 10px;text-align:left}
+#data{overflow:auto}
+</style></head><body>
+<aside>
+<button id="hide">Скрыть панель</button>
+<button id="new">Новый разговор</button>
+<p>Чаты</p>
+<button data-c="nvidia">NVIDIA AI</button>
+<button data-c="dev">Dev AI</button>
+</aside>
+<main>
+<header><button id="show" hidden>Показать панель</button><b id="title"></b>
+<button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button></header>
+<div id="scroll"><div id="log"></div><div id="data" hidden></div></div>
+<footer><div id="box"><textarea id="input" rows="1"></textarea><button id="send"></button></div></footer>
+</main>
+<script src="app.js"></script></body></html>
