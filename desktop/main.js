@@ -5,8 +5,6 @@ const https = require('https');
 const RAILWAY_HOST = 'telegramprobot-production.up.railway.app';
 const APP_TOKEN = '871410danil';
 
-let mainWindow;
-
 function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
@@ -23,7 +21,6 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
       },
       agent: new https.Agent({ keepAlive: true, timeout: 20000 })
     };
-
     const req = https.request(options, (res) => {
       let raw = '';
       res.on('data', (chunk) => { raw += chunk; });
@@ -36,12 +33,8 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
         }
       });
     });
-
     req.on('error', (err) => reject(err));
-    req.setTimeout(30000, () => {
-      req.destroy();
-      reject(new Error('timeout'));
-    });
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('timeout')); });
     req.write(data);
     req.end();
   });
@@ -51,124 +44,55 @@ function railwayRequest(endpoint, body = {}) {
   return httpsRequest(RAILWAY_HOST, endpoint, body, { 'X-App-Token': APP_TOKEN });
 }
 
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
-    show: false,
-    backgroundColor: '#050508',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-    },
-    title: 'Zipply UI',
-    autoHideMenuBar: true,
-  });
-
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
-  console.log('preload exists:', require('fs').existsSync(path.join(__dirname, 'preload.js')));
-  mainWindow.webContents.on('did-fail-load', (e, code, desc) => console.error('LOAD FAIL', code, desc));
-
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
-  });
-
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
-}
-
-ipcMain.handle('check-connection', async () => {
+ipcMain.handle('ask', async (ev, id, messages) => {
+  const last = messages[messages.length - 1];
+  const text = last?.content || '';
   try {
-    const res = await railwayRequest('/api/ping');
-    if (res.status === 200 && res.data) {
-      return {
-        connected: res.data.status === 'online' || res.data.api_ping >= 0,
-        ping: res.data.api_ping || 0,
-        paused: res.data.paused,
-        error: null,
-      };
-    }
-    return { connected: false, error: res.data?.error || `HTTP ${res.status}` };
-  } catch (err) {
-    return { connected: false, error: err.message };
-  }
-});
-
-ipcMain.handle('ask-ai', async (event, message) => {
-  try {
-    const res = await railwayRequest('/api/command', { command: `ai ${message}` });
+    const res = await railwayRequest('/api/command', { command: `ai ${text}` });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-      return { ok: true, text: res.data.result || res.data.text };
+      return { text: res.data.result || res.data.text, via: 'Bot' };
     }
-    return { ok: false, error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
   } catch (err) {
-    return { ok: false, error: err.message };
+    return { error: err.message };
   }
 });
 
-ipcMain.handle('ask-dev-ai', async (event, message) => {
+ipcMain.handle('dev', async (ev, id, command) => {
   try {
-    const res = await railwayRequest('/api/devai', { message });
+    const res = await railwayRequest('/api/devai', { message: command });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-      return { ok: true, text: res.data.result || res.data.text };
+      return { text: res.data.result || res.data.text, via: 'Bot Dev' };
     }
-    return {
-      ok: false,
-      error: res.data?.error || res.data?.result || `HTTP ${res.status}`,
-    };
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
   } catch (err) {
-    return { ok: false, error: err.message };
+    return { error: err.message };
   }
 });
 
-ipcMain.handle('execute-command', async (event, command) => {
+ipcMain.handle('table', async (_e, table) => {
+  if (!['user_start', 'bans'].includes(table)) return { error: 'Неизвестная таблица' };
   try {
-    const res = await railwayRequest('/api/command', { command });
+    const res = await railwayRequest('/api/command', { command: `list ${table}` });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-      return { ok: true, result: res.data.result || res.data.text };
+      // Try to parse if it's a stringified array
+      let rows = res.data.result || res.data.text;
+      if (typeof rows === 'string') {
+        try { rows = JSON.parse(rows); } catch {}
+      }
+      if (Array.isArray(rows)) return { rows };
+      return { rows: [], error: 'bad format' };
     }
-    return { ok: false, error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+    return { error: res.data?.error || `HTTP ${res.status}` };
   } catch (err) {
-    return { ok: false, error: err.message };
+    return { error: err.message };
   }
 });
 
-ipcMain.handle('get-users', async () => {
-  try {
-    const res = await railwayRequest('/api/users', {});
-    if (res.status === 200 && res.data && res.data.users) {
-      return { ok: true, users: res.data.users };
-    }
-    return { ok: false, users: [], error: res.data?.error || `HTTP ${res.status}` };
-  } catch (err) {
-    return { ok: false, users: [], error: err.message };
-  }
+app.whenReady().then(() => {
+  const win = new BrowserWindow({ width: 1180, height: 780, minWidth: 720, minHeight: 500,
+    backgroundColor: '#181818', autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  win.loadFile('index.html');
 });
-
-ipcMain.handle('get-version', () => app.getVersion());
-
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
-} else {
-  app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
-  });
-  app.whenReady().then(createWindow);
-}
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
-
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
-});
+app.on('window-all-closed', () => app.quit());
