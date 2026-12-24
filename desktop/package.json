@@ -12,6 +12,9 @@
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8"
   },
+  "dependencies": {
+    "undici": "^7.0.0"
+  },
   "build": {
     "appId": "pro.telegram.desktop",
     "files": [

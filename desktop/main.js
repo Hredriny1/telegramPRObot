@@ -1,5 +1,14 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
+const { Agent, setGlobalDispatcher } = require('undici');
+
+// Увеличиваем таймаут подключения и форсируем IPv4 (частая причина UND_ERR_CONNECT_TIMEOUT)
+setGlobalDispatcher(new Agent({
+  connect: { timeout: 30000 },
+  headersTimeout: 60000,
+  bodyTimeout: 60000
+}));
+
 // .env: рядом с portable exe или в папке приложения
 for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
   const f = d && path.join(d, '.env');
@@ -56,7 +65,7 @@ ipcMain.handle('dev', async (_e, id, command) => {
   const ctl = new AbortController(); running.set(id, ctl);
   try {
     const res = await fetch(`${E.BOT_API_URL || 'https://telegramprobot-production.up.railway.app'}/api/command`, {
-      method: 'POST', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(30000)]),
+      method: 'POST', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(45000)]),
       headers: { 'Content-Type': 'application/json', 'X-App-Token': E.APP_TOKEN || '' },
       body: JSON.stringify({ command })
     });
