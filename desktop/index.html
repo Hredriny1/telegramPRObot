@@ -61,6 +61,7 @@ table{border-collapse:collapse;font-size:13px;width:100%;font-family:ui-sans-ser
 #send.stop svg{fill:currentColor;stroke:none;width:15px;height:15px}
 [data-tip]:hover::after{content:attr(data-tip) "  " attr(data-key);position:absolute;top:calc(100% + 8px);right:0;white-space:pre;background:#0f0e0d;color:var(--text);font:600 12px/1.4 ui-sans-serif,system-ui,sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;z-index:5;border:1px solid var(--border)}
 body.term .ai,body.term .user{font-family:Consolas,monospace;font-size:13px}
+.top-btn{width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:8px}
 </style></head><body>
 <aside>
 <button id="hide" title="Ctrl+B"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>Скрыть панель</button>
@@ -70,11 +71,15 @@ body.term .ai,body.term .user{font-family:Consolas,monospace;font-size:13px}
 <button data-c="nvidia">NVIDIA AI</button>
 <button data-c="dev">Dev AI</button>
 <button data-c="console">Console</button>
-<div id="who">TelegramPRO · v5.4</div>
+<div id="who">TelegramPRO · V6</div>
 </aside>
 <main>
-<header><button id="show" hidden title="Показать панель (Ctrl+B)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button><b id="title"></b>
-<button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button></header>
+<header>
+<button id="extraBtn" class="top-btn" title="Пока ничего не делает"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+<button id="show" class="top-btn" title="Показать/скрыть панель"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+<b id="title"></b>
+<button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button>
+</header>
 <div id="scroll"><div id="log"></div><div id="data" hidden></div></div>
 <footer><div id="box"><textarea id="input" rows="1"></textarea><button id="send" data-key="Enter"></button></div><div id="note"><span id="note-text">ИИ может ошибаться. Проверяйте ответы.</span><span id="model"></span></div></footer>
 </main>
