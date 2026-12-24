@@ -1,86 +1,160 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><title>TelegramPRO</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
 <style>
-*{box-sizing:border-box;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+/* ── Тема Claude Code (терминал) ── */
 :root{
-  --bg:#262624;
-  --panel:#1f1e1d;
-  --border:#3e3d39;
-  --text:#f0eee6;
-  --text2:#9c9a92;
-  --hover:#393937;
-  --accent:#d97757;
-  --accent-h:#c25f43;
-  --user:#393937;
+  --bg:#181818;        /* фон терминала */
+  --bar:#121212;       /* полоса вкладок */
+  --text:#e8e6e3;      /* основной текст */
+  --dim:#8a8a8a;       /* приглушённый */
+  --faint:#5c5c5c;     /* совсем тихий */
+  --line:#3a3a3a;      /* линии */
+  --box:#8a8a8a;       /* рамка поля ввода */
+  --accent:#d77757;    /* оранжевый Claude */
+  --green:#4eba65;
+  --red:#ff6b80;
+  --blue:#7aa2f7;
+  --sel:#2a2a2a;
+  --mono:"JetBrains Mono","Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
 }
-body{display:flex;height:100vh;background:var(--bg);color:var(--text);font:15px/1.65 ui-serif,Georgia,"Times New Roman",serif}
-button,textarea,input{font:inherit;color:inherit;border:0;background:none;outline-color:var(--text2)}
-button{cursor:pointer;border-radius:8px;padding:6px 10px;color:var(--text2);transition:background .15s,color .15s}
-button:hover,.on{background:var(--hover);color:var(--text)}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:13.5px/1.55 var(--mono);-webkit-font-smoothing:antialiased}
+::selection{background:#d7775755}
+button,textarea,input{font:inherit;color:inherit;border:0;background:none;outline:0}
+button{cursor:pointer}
 [hidden]{display:none!important}
-svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-aside{width:260px;flex:none;background:var(--panel);border-right:1px solid var(--border);padding:8px;display:flex;flex-direction:column;gap:2px;overflow:hidden;transition:width .2s,padding .2s,visibility .2s}
-body.closed aside{width:0;padding:8px 0;border:0;visibility:hidden}
-aside button{text-align:left;white-space:nowrap;font-size:14px;padding:8px 10px}
-aside button svg{margin-right:10px;width:16px;height:16px}
-aside p{color:var(--text2);font-size:12px;font-family:ui-sans-serif,system-ui,sans-serif;padding:16px 10px 4px;letter-spacing:.02em}
-#find{padding:6px 10px;background:var(--hover);border-radius:10px;font-size:14px}
-#who{margin-top:auto;border-top:1px solid var(--border);padding:12px 8px 4px;white-space:nowrap;font-family:ui-sans-serif,system-ui,sans-serif;font-size:13px;color:var(--text2)}
-main{flex:1;min-width:0;display:flex;flex-direction:column}
-header{display:flex;gap:2px;align-items:center;padding:4px 8px;height:44px;border-bottom:1px solid transparent}
-header b{font-weight:500;margin-left:4px;margin-right:auto;font-size:15px}
-.tab{font-size:13px;font-family:ui-sans-serif,system-ui,sans-serif}
-#scroll{flex:1;overflow:auto;padding:0 24px}
-#log,#box,#data,#note{max-width:768px;margin:0 auto;width:100%}
-.user{margin:20px 0 4px auto;width:fit-content;max-width:75%;background:var(--user);padding:11px 17px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
-.ai{margin:22px 0 4px;overflow-wrap:anywhere}
-.ai p{margin:0 0 12px;white-space:pre-wrap}
-.ai ul{margin:0 0 12px;padding-left:24px}
-.ai h4{font-size:16px;margin:16px 0 8px}
-.ai code{background:#333;border:1px solid var(--border);border-radius:5px;padding:0 4px;font:13px Consolas,monospace}
-.ai pre{background:#111;border:1px solid var(--border);border-radius:10px;padding:12px;overflow:auto;margin-bottom:12px;font:13px/1.5 Consolas,monospace}
-.ai small{color:var(--text2)}
-.acts{display:flex;gap:2px;color:var(--text2)}
-.acts button{padding:2px 6px}
-.u{justify-content:flex-end;opacity:0;transition:opacity .15s}
-.user:hover+.u,.u:hover,.u:focus-within{opacity:1}
-.wait::after{content:"●";animation:p 1s infinite alternate}
-@keyframes p{to{opacity:.2}}
-#empty{font-size:28px;text-align:center;margin-top:25vh}
-footer{padding:6px 24px 8px}
-#box{background:var(--hover);border:1px solid var(--border);border-radius:14px;padding:9px 10px;display:flex;gap:8px;align-items:flex-end}
-textarea{flex:1;resize:none;max-height:200px;padding:3px;outline:0}
-#send{width:32px;height:32px;flex:none;padding:0;border-radius:50%;display:grid;place-items:center;position:relative;background:var(--accent);color:#fff;transition:background .15s}
-#send:hover{background:var(--accent-h)}
-#send[hidden]{display:none}
-#send svg{width:17px;height:17px;stroke-width:2.2;vertical-align:0}
-#note{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--text2);padding-top:8px;font-family:ui-sans-serif,system-ui,sans-serif}
-table{border-collapse:collapse;font-size:13px;width:100%;font-family:ui-sans-serif,system-ui,sans-serif}td,th{border:1px solid var(--border);padding:6px 10px;text-align:left}
-#data{overflow:auto}
-#send.stop,#send.stop:hover{background:var(--hover);color:var(--text)}
-#send.stop svg{fill:currentColor;stroke:none;width:15px;height:15px}
-[data-tip]:hover::after{content:attr(data-tip) "  " attr(data-key);position:absolute;top:calc(100% + 8px);right:0;white-space:pre;background:#0f0e0d;color:var(--text);font:600 12px/1.4 ui-sans-serif,system-ui,sans-serif;padding:6px 10px;border-radius:8px;pointer-events:none;z-index:5;border:1px solid var(--border)}
-body.term .ai,body.term .user{font-family:Consolas,monospace;font-size:13px}
-.top-btn{width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:6px;flex:none}
+svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#333;border:3px solid var(--bg);border-radius:10px}::-webkit-scrollbar-track{background:transparent}
+
+/* ── вкладки сессий (как вкладки терминала) ── */
+header{display:flex;align-items:stretch;height:36px;background:var(--bar);border-bottom:1px solid var(--line);flex:none;user-select:none}
+body.closed header{display:none}
+#sessions{display:flex;min-width:0}
+.sess{display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--dim);border-right:1px solid var(--line);font-size:12.5px;white-space:nowrap;position:relative}
+.sess::before{content:"✻";color:var(--faint)}
+.sess:hover{color:var(--text);background:#1b1b1b}
+.sess.on{color:var(--text);background:var(--bg)}
+.sess.on::before{color:var(--accent)}
+.sess.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--bg)}
+.sess.busy::before{animation:pulse 1s infinite alternate}
+#new{padding:0 14px;color:var(--dim)}#new:hover{color:var(--text)}
+#views{margin-left:auto;display:flex;align-items:center;gap:2px;padding-right:8px}
+.tab{color:var(--dim);font-size:12px;padding:3px 10px;border-radius:4px}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--bg);background:var(--dim)}
+
+/* ── лента ── */
+#scroll{flex:1;overflow:auto;padding:18px 22px 6px}
+#log,#data,footer>*{max-width:1000px;margin:0 auto;width:100%}
+
+/* приветственная рамка */
+.welcome{border:1px solid var(--accent);border-radius:6px;padding:10px 16px;width:fit-content;max-width:100%;margin-bottom:18px}
+.welcome b{color:var(--text);font-weight:400}
+.welcome b::before{content:"✻ ";color:var(--accent)}
+.welcome .d{color:var(--dim);margin-top:12px}
+.tips{color:var(--dim);margin-bottom:18px}
+.tips div{padding-left:0}
+.tips em{font-style:normal;color:var(--text)}
+
+/* сообщения */
+.msg{position:relative;margin:0 0 16px}
+.user{color:var(--dim);white-space:pre-wrap;overflow-wrap:anywhere;padding-left:2ch;text-indent:-2ch}
+.user::before{content:"> ";color:var(--dim)}
+.ai{padding-left:2ch;overflow-wrap:anywhere}
+.ai::before{content:"⏺";position:absolute;left:0;top:0;color:var(--text)}
+.ai.wait::before{animation:pulse .8s infinite alternate}
+.ai.err::before{color:var(--red)}
+.ai p{white-space:pre-wrap;margin:0 0 8px}
+.ai p:last-child{margin-bottom:0}
+.ai ul,.ai ol{margin:0 0 8px;padding-left:3ch}
+.ai li{margin:1px 0}
+.ai ul{list-style:none}.ai ul li::before{content:"•";margin-left:-2ch;width:2ch;display:inline-block;color:var(--dim)}
+.ai h4{font-weight:700;margin:10px 0 6px;font-size:inherit}
+.ai b{font-weight:700}
+.ai code{color:var(--blue)}
+.ai pre{margin:4px 0 10px;padding:8px 12px;border-left:2px solid var(--line);background:#1d1d1d;overflow:auto;white-space:pre;color:#d4d4d4}
+.ai small{display:block;color:var(--faint);margin-top:4px}
+.ai small::before{content:"⎿  "}
+/* вызов инструмента (Dev AI / Console) */
+.tool::before{color:var(--green)}
+.tool.err::before{color:var(--red)}
+.tool .call b{font-weight:700}
+.tool .call span{color:var(--dim)}
+.tool .out{display:flex;color:var(--dim);margin-top:2px}
+.tool .out::before{content:"⎿";flex:none;width:4ch;padding-left:1ch;color:var(--dim)}
+.tool .out div{white-space:pre-wrap;min-width:0;flex:1;color:var(--text)}
+.tool.err .out div{color:var(--red)}
+.ai.err:not(.tool) p:last-child{color:var(--red)}
+
+/* действия под сообщением */
+.acts{position:absolute;top:-2px;right:0;display:flex;gap:2px;opacity:0;transition:opacity .12s;background:var(--bg)}
+.msg:hover .acts,.acts:focus-within{opacity:1}
+.acts button{color:var(--faint);padding:2px 6px;border-radius:4px;font-size:12px}
+.acts button:hover{color:var(--text);background:var(--sel)}
+
+/* индикатор «думает» */
+#spin{color:var(--accent);margin:0 0 14px;white-space:nowrap}
+#spin span{color:var(--dim)}
+#spin .k{color:var(--text);cursor:pointer}
+@keyframes pulse{to{opacity:.25}}
+
+/* таблицы как вывод инструмента */
+#data .head::before{content:"⏺ ";color:var(--green)}
+#data .head b{font-weight:700}#data .head span{color:var(--dim)}
+#data .body{display:flex;margin-top:2px}
+#data .body::before{content:"⎿";flex:none;width:4ch;padding-left:1ch;color:var(--dim)}
+#data .wrap{overflow:auto;flex:1}
+table{border-collapse:collapse;font-size:12.5px}
+td,th{border:1px solid var(--line);padding:3px 10px;text-align:left;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+th{color:var(--accent);font-weight:400}
+tr:hover td{background:#1f1f1f}
+#data .hint{color:var(--faint);margin-top:12px}
+
+/* ── поле ввода ── */
+footer{flex:none;padding:4px 22px 10px}
+#box{border:1px solid var(--box);border-radius:6px;padding:7px 12px;display:flex;gap:1ch;align-items:flex-start}
+#box:focus-within{border-color:#a8a8a8}
+body.busy #box{border-color:var(--line)}
+#box::before{content:">";color:var(--text);flex:none;line-height:1.55}
+textarea{flex:1;resize:none;max-height:240px;line-height:1.55;caret-color:var(--accent)}
+textarea::placeholder{color:var(--faint)}
+#send{flex:none;color:var(--faint);padding:0 4px;border-radius:4px;font-size:12px;line-height:1.55}
+#send:hover{color:var(--text);background:var(--sel)}
+#send.stop{color:var(--red)}
+#send svg{width:13px;height:13px}
+#send.stop svg{fill:currentColor;stroke:none}
+
+/* подсказки слэш-команд */
+#menu{padding:6px 2px 0}
+#menu div{display:flex;gap:2ch;padding:1px 12px;color:var(--dim);cursor:pointer}
+#menu div b{font-weight:400;min-width:14ch}
+#menu div.on{color:var(--blue)}#menu div.on b{color:var(--blue)}
+#keys{display:grid;grid-template-columns:repeat(3,auto);gap:2px 4ch;justify-content:start;padding:8px 14px 0;color:var(--dim)}
+#keys em{font-style:normal;color:var(--text)}
+
+/* строка состояния */
+#note{display:flex;justify-content:space-between;gap:12px;padding:6px 2px 0;font-size:12px;color:var(--dim)}
+#note .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#model{white-space:nowrap}
+#model::before{content:"⏵⏵ ";color:var(--accent)}
 </style></head><body>
-<aside>
-<button id="hide" title="Ctrl+B"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>Скрыть панель</button>
-<button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Создать</button>
-<button id="search"><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=6 /><path d='m16 16 4 4'/></svg>Поиск</button><input id="find" placeholder="Название чата" hidden>
-<p>Чаты</p>
-<button data-c="nvidia">NVIDIA AI</button>
-<button data-c="dev">Dev AI</button>
-<button data-c="console">Console</button>
-<div id="who">TelegramPRO · V6</div>
-</aside>
-<main>
 <header>
-<button id="extraBtn" class="top-btn" title="Новый"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-<button id="show" class="top-btn" title="Панель"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-<b id="title"></b>
-<button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button>
+  <div id="sessions">
+    <button class="sess" data-c="nvidia">NVIDIA AI</button>
+    <button class="sess" data-c="dev">Dev AI</button>
+    <button class="sess" data-c="console">Console</button>
+  </div>
+  <button id="new" title="Очистить сессию (/clear)">+</button>
+  <div id="views">
+    <button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button>
+  </div>
 </header>
 <div id="scroll"><div id="log"></div><div id="data" hidden></div></div>
-<footer><div id="box"><textarea id="input" rows="1"></textarea><button id="send" data-key="Enter"></button></div><div id="note"><span id="note-text">ИИ может ошибаться. Проверяйте ответы.</span><span id="model"></span></div></footer>
-</main>
+<footer>
+  <div id="box"><textarea id="input" rows="1" spellcheck="false"></textarea><button id="send" title="Отправить (Enter)"></button></div>
+  <div id="menu" hidden></div>
+  <div id="keys" hidden></div>
+  <div id="note"><span class="l" id="note-text"></span><span id="model"></span></div>
+</footer>
 <script src="ui.js"></script></body></html>

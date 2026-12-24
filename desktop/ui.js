@@ -4,17 +4,13 @@ let chats = { nvidia: [], dev: [], console: [] };
 try { Object.assign(chats, JSON.parse(localStorage.chats)); } catch {}
 let cur = 'nvidia', tab = '';
 const busy = {};
+const started = {};
 const save = () => { try { localStorage.chats = JSON.stringify(chats); } catch {} };
-
-function logConsole(text) {
-  const line = { role: 'assistant', content: text, via: 'Console' };
-  chats.console.push(line);
-  if (cur === 'console' && !tab) render();
-  save();
-}
+const NAMES = { nvidia: 'NVIDIA AI', dev: 'Dev AI', console: 'Console' };
+const isBot = id => id !== 'nvidia';
 
 const icon = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-const I = { copy: 'M9 9h11v11H9zM5 15H4V4h11v1', retry: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4', edit: 'M4 20l4-1L19 8l-3-3L5 16z', up: 'M12 19V5M6 11l6-6 6 6', stop: 'M7 7h10v10H7z' };
+const I = { up: 'M5 12h11M12 7l5 5-5 5', stop: 'M7 7h10v10H7z' };
 
 function inline(node, text) {
   text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).forEach(t => {
@@ -24,9 +20,8 @@ function inline(node, text) {
   });
   return node;
 }
-function fill(node, m) {
-  node.textContent = '';
-  m.content.split('```').forEach((part, i) => {
+function markdown(node, text) {
+  text.split('```').forEach((part, i) => {
     if (i % 2) return node.append(el('pre', part.replace(/^[\w+-]*\n/, '')));
     let list, p;
     for (const line of part.split('\n')) {
@@ -38,67 +33,233 @@ function fill(node, m) {
       else { if (p) p.append('\n'); else node.append(p = el('p')); inline(p, line); }
     }
   });
-  if (m.via) node.append(el('small', 'Через ' + m.via));
-  node.classList.toggle('wait', busy[cur] === m);
 }
+function fill(node, m, cmd) {
+  node.textContent = '';
+  const waiting = busy[cur] === m;
+  node.className = 'msg ai' + (cmd != null ? ' tool' : '') + (m.failed ? ' err' : '') + (waiting ? ' wait' : '');
+  if (cmd != null) {
+    const call = el('div', '', 'call');
+    call.append(el('b', cur === 'console' ? 'Bash' : 'Bot'), el('span', '('), cmd, el('span', ')'));
+    node.append(call);
+    const out = el('div', '', 'out');
+    out.append(el('div', waiting ? 'Выполняется…' : m.content || 'No response'));
+    node.append(out);
+    return;
+  }
+  if (!m.content && waiting) return;
+  markdown(node, m.content);
+  if (m.via === 'Groq') node.append(el('small', 'Ответ через Groq'));
+}
+
+function actions(m, i) {
+  const bar = el('div', '', 'acts');
+  const add = (label, title, fn) => { const b = el('button', label); b.title = title; b.onclick = () => fn(b); bar.append(b); };
+  add('copy', 'Копировать', b => navigator.clipboard.writeText(m.content).then(() => { b.textContent = 'copied ✓'; setTimeout(() => b.textContent = 'copy', 1200); }));
+  if (cur === 'nvidia' && !busy[cur]) {
+    const at = m.role === 'user' ? i : i - 1;
+    const rewind = () => { const text = chats[cur][at].content; chats[cur].length = at; $('#input').value = text; save(); render(); grow(); };
+    add('retry', 'Повторить', () => { rewind(); send(); });
+    if (m.role === 'user') add('edit', 'Изменить', () => { rewind(); $('#input').focus(); });
+  }
+  return bar;
+}
+
+function welcome() {
+  const box = el('div', '', 'welcome');
+  box.append(el('b', 'Добро пожаловать в TelegramPRO!'));
+  box.append(el('div', '/help — список команд, ? — горячие клавиши', 'd'));
+  box.append(el('div', `cwd: ~/telegrampro/${cur}`, 'd'));
+  const tips = el('div', '', 'tips');
+  tips.append(el('div', 'С чего начать:'));
+  const lines = isBot(cur)
+    ? ['Введите команду бота, например <em>list bans</em>', 'Таблицы — <em>/users</em> и <em>/bans</em>', 'Результат команды показывается под ⎿']
+    : ['Задайте вопрос или опишите задачу', 'Нажмите <em>Esc</em>, чтобы прервать ответ', '<em>/clear</em> — начать разговор заново'];
+  lines.forEach((t, n) => { const d = el('div'); d.innerHTML = `${n + 1}. ${t}`; tips.append(d); });
+  return [box, tips];
+}
+
+const VERBS = ['Думаю', 'Размышляю', 'Обдумываю', 'Колдую', 'Соображаю', 'Вычисляю', 'Сочиняю', 'Анализирую', 'Прикидываю'];
+const FRAMES = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
+let frame = 0, verb = VERBS[0], ticker;
+function spinner() {
+  const s = $('#spin'); if (!s || !busy[cur]) return;
+  const sec = Math.floor((Date.now() - started[cur]) / 1000);
+  const tokens = Math.round((busy[cur].content || '').length / 4);
+  s.innerHTML = '';
+  s.append(`${FRAMES[frame % FRAMES.length]} ${verb}… `);
+  const meta = el('span', `(${sec}s${tokens ? ` · ↓ ${tokens} tokens` : ''} · `);
+  const k = el('span', 'esc', 'k'); k.onclick = () => api.stop(cur);
+  meta.append(k, ' чтобы прервать)');
+  s.append(meta);
+}
+function startTicker() {
+  if (ticker) return;
+  ticker = setInterval(() => {
+    if (!Object.keys(busy).length) { clearInterval(ticker); ticker = null; return; }
+    frame++; if (frame % 30 === 0) verb = VERBS[Math.floor(Math.random() * VERBS.length)];
+    spinner();
+  }, 120);
+}
+
 function render() {
-  $('#title').textContent = cur === 'dev' ? 'Dev AI' : cur === 'console' ? 'Console' : 'AI';
-  document.body.classList.toggle('term', cur === 'console');
-  all('[data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === cur));
-  all('.tab').forEach(b => { b.hidden = cur !== 'dev'; b.classList.toggle('on', b.dataset.t === tab); });
+  document.title = `TelegramPRO — ${NAMES[cur]}`;
+  document.body.classList.toggle('busy', !!busy[cur]);
+  all('[data-c]').forEach(b => { b.classList.toggle('on', b.dataset.c === cur); b.classList.toggle('busy', !!busy[b.dataset.c]); });
+  $('#views').hidden = cur !== 'dev';
+  all('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('#log').hidden = !!tab; $('#data').hidden = !tab; $('footer').hidden = !!tab;
-  $('#log').replaceChildren(...chats[cur].map(m => { const d = el('div', '', m.role === 'user' ? 'user' : 'ai'); fill(d, m); return d; }));
-  if (!chats[cur].length) $('#log').append(el('div', cur === 'dev' ? 'Какую команду выполнить?' : cur === 'console' ? 'Консоль' : 'Чем помочь?', ''));
-  if (!chats[cur].length) $('#log').lastChild.id = 'empty';
-  $('#input').placeholder = cur === 'dev' ? 'list bans / ban id time reason' : cur === 'console' ? 'Команда' : 'Напишите сообщение';
-  $('#send').textContent = busy[cur] ? 'Стоп' : '';
+
+  const items = [...welcome()];
+  const list = chats[cur];
+  list.forEach((m, i) => {
+    if (m.role === 'user') {
+      if (isBot(cur) && list[i + 1]?.role === 'assistant') return;
+      const d = el('div', '', 'msg user'); d.append(el('span', m.content));
+      if (!busy[cur]) d.append(actions(m, i));
+      items.push(d);
+    } else {
+      const d = el('div');
+      const cmd = isBot(cur) ? (list[i - 1]?.role === 'user' ? list[i - 1].content : '') : null;
+      fill(d, m, cmd);
+      if (busy[cur] !== m) d.append(actions(m, i));
+      items.push(d);
+    }
+  });
+  if (busy[cur]) { const s = el('div'); s.id = 'spin'; items.push(s); }
+  $('#log').replaceChildren(...items);
+  spinner();
+
+  $('#model').textContent = isBot(cur) ? `${NAMES[cur]} · команды бота` : 'NVIDIA AI · nemotron';
+  $('#note-text').textContent = cur === 'nvidia' ? '? горячие клавиши · NVIDIA может ошибаться' : cur === 'dev' ? '? горячие клавиши · это разработчик, без ошибок' : '? горячие клавиши · ИИ может ошибаться';
+  $('#input').placeholder = isBot(cur) ? 'Попробуйте "list bans"' : 'Попробуйте "объясни, как работает этот бот"';
+  $('#send').innerHTML = busy[cur] ? icon(I.stop) + ' esc' : '↵';
+  $('#send').title = busy[cur] ? 'Остановить ответ (Esc)' : 'Отправить (Enter)';
+  $('#send').classList.toggle('stop', !!busy[cur]);
   $('#scroll').scrollTop = $('#scroll').scrollHeight;
 }
+
 async function send() {
   const id = cur, text = $('#input').value.trim();
   if (!text || busy[id]) return;
-  $('#input').value = ''; $('#input').style.height = '';
+  if (slash(text)) return;
+  $('#input').value = ''; grow(); closeMenu();
   chats[id].push({ role: 'user', content: text });
   const history = chats[id].filter(m => !m.failed && m.content).map(({ role, content }) => ({ role, content }));
   const reply = { role: 'assistant', content: '' };
-  chats[id].push(reply); busy[id] = reply; render();
+  chats[id].push(reply); busy[id] = reply; started[id] = Date.now();
+  verb = VERBS[Math.floor(Math.random() * VERBS.length)];
+  render(); startTicker();
   let res;
-  try { res = id !== 'nvidia' ? await api.dev(id, text) : await api.ask(id, history); }
+  try { res = isBot(id) ? await api.dev(id, text) : await api.ask(id, history); }
   catch (e) { res = { error: e.message }; }
-  if (res.error) {
-    reply.content = res.error;
-    reply.failed = true;
-    logConsole(`[ERROR] ${id.toUpperCase()}: ${res.error}`);
-  } else {
-    reply.content = res.text || 'No response';
-  }
+  if (isBot(id)) { reply.content = res.error || res.text || 'No response'; if (res.error) reply.failed = true; }
+  else if (res.error) { reply.content += (reply.content ? '\n\n' : '') + res.error; reply.failed = true; }
   reply.via = res.via;
-  delete busy[id]; save(); render();
+  delete busy[id]; delete started[id]; save(); render();
 }
+api.onChunk((id, t) => {
+  if (!busy[id]) return;
+  busy[id].content += t;
+  if (id !== cur || tab) return;
+  const s = $('#scroll'), bottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+  const spin = $('#spin'), node = spin?.previousSibling;
+  if (node) fill(node, busy[id], isBot(id) ? '' : null);
+  spinner();
+  if (bottom) s.scrollTop = s.scrollHeight;
+});
+
 async function openTab(name) {
   tab = name; render();
-  if (!name) return;
-  const box = $('#data'); box.textContent = 'Загрузка…';
+  if (!name) return $('#input').focus();
+  const box = $('#data');
+  const head = el('div', '', 'head'); head.append(el('b', 'Read'), el('span', '('), name, el('span', ')'));
+  const body = el('div', '', 'body'), wrap = el('div', 'Загрузка…', 'wrap'); body.append(wrap);
+  box.replaceChildren(head, body);
   const res = await api.table(name);
   if (tab !== name) return;
-  if (res.error || !res.rows || !res.rows.length) {
-    box.textContent = res.error || 'Записей нет';
-    if (res.error) logConsole(`[ERROR] TABLE ${name}: ${res.error}`);
-    return;
-  }
+  if (res.error || !res.rows.length) { wrap.textContent = res.error || 'Записей нет'; return; }
   const t = el('table'), keys = Object.keys(res.rows[0]);
-  const row = (vals, tag) => { const tr = el('tr'); vals.forEach(v => tr.append(el(tag, v))); t.append(tr); };
+  const row = (vals, tag) => { const tr = el('tr'); vals.forEach(v => { const c = el(tag, v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v); c.title = c.textContent; tr.append(c); }); t.append(tr); };
   row(keys, 'th'); res.rows.forEach(r => row(keys.map(k => r[k]), 'td'));
-  box.replaceChildren(t);
+  wrap.replaceChildren(t);
+  box.append(el('div', `${res.rows.length} строк · Esc — вернуться к чату`, 'hint'));
 }
-const panel = closed => { document.body.classList.toggle('closed', closed); };
-$('#hide').onclick = () => panel(true);
-$('#show').onclick = () => panel(!document.body.classList.contains('closed'));
-$('#extraBtn').onclick = () => {}; // placeholder
-all('[data-c]').forEach(b => b.onclick = () => { cur = b.dataset.c; tab = ''; render(); $('#input').focus(); });
+
+const switchTo = id => { cur = id; tab = ''; render(); $('#input').focus(); };
+const clear = () => { if (busy[cur]) return; chats[cur] = []; tab = ''; save(); render(); };
+const COMMANDS = [
+  ['/clear', 'Очистить историю этой сессии', clear],
+  ['/help', 'Показать список команд', () => openMenu('/', true)],
+  ['/nvidia', 'Перейти в NVIDIA AI', () => switchTo('nvidia')],
+  ['/dev', 'Перейти в Dev AI', () => switchTo('dev')],
+  ['/console', 'Перейти в Console', () => switchTo('console')],
+  ['/users', 'Таблица пользователей', () => { cur = 'dev'; openTab('user_start'); }],
+  ['/bans', 'Таблица банов', () => { cur = 'dev'; openTab('bans'); }],
+  ['/copy', 'Скопировать последний ответ', () => { const m = [...chats[cur]].reverse().find(m => m.role === 'assistant' && m.content); if (m) navigator.clipboard.writeText(m.content); }]
+];
+function slash(text) {
+  const c = COMMANDS.find(c => c[0] === text.toLowerCase());
+  if (!c) return false;
+  $('#input').value = ''; grow(); closeMenu(); c[2]();
+  return true;
+}
+let menuItems = [], menuAt = 0;
+function openMenu(q, force) {
+  $('#keys').hidden = true;
+  menuItems = COMMANDS.filter(c => force || c[0].startsWith(q.toLowerCase()));
+  if (!menuItems.length) return closeMenu();
+  menuAt = Math.min(menuAt, menuItems.length - 1);
+  $('#menu').replaceChildren(...menuItems.map((c, n) => {
+    const d = el('div', '', n === menuAt ? 'on' : ''); d.append(el('b', c[0]), c[1]);
+    d.onmousedown = e => { e.preventDefault(); $('#input').value = c[0]; send(); };
+    return d;
+  }));
+  $('#menu').hidden = false;
+}
+function closeMenu() { $('#menu').hidden = true; menuItems = []; menuAt = 0; }
+function toggleKeys() {
+  const k = $('#keys');
+  if (!k.childElementCount) [['/', 'команды'], ['Enter', 'отправить'], ['Shift+Enter', 'новая строка'], ['Esc', 'прервать ответ'], ['↑ / ↓', 'история ввода'], ['Ctrl+B', 'скрыть вкладки'], ['Ctrl+1…3', 'сменить сессию'], ['Ctrl+L', 'очистить сессию'], ['Tab', 'дополнить команду']]
+    .forEach(([a, b]) => { const d = el('div'); d.innerHTML = `<em>${a}</em> ${b}`; k.append(d); });
+  k.hidden = !k.hidden;
+}
+function grow() { const t = $('#input'); t.style.height = ''; t.style.height = t.scrollHeight + 'px'; }
+let hist = -1;
+$('#input').onkeydown = e => {
+  const t = e.target;
+  if (!$('#menu').hidden && menuItems.length) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); menuAt = (menuAt + (e.key === 'ArrowDown' ? 1 : -1) + menuItems.length) % menuItems.length; return openMenu(t.value, t.value === '/help'); }
+    if (e.key === 'Tab') { e.preventDefault(); t.value = menuItems[menuAt][0]; return openMenu(t.value); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.value = menuItems[menuAt][0]; return send(); }
+    if (e.key === 'Escape') { e.preventDefault(); return closeMenu(); }
+  }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); hist = -1; return send(); }
+  if (e.key === '?' && !t.value) { e.preventDefault(); return toggleKeys(); }
+  if ((e.key === 'ArrowUp' && !t.value.slice(0, t.selectionStart).includes('\n')) || (e.key === 'ArrowDown' && hist >= 0 && !t.value.slice(t.selectionEnd).includes('\n'))) {
+    const mine = chats[cur].filter(m => m.role === 'user').map(m => m.content).reverse();
+    if (!mine.length || (e.key === 'ArrowUp' && hist >= mine.length - 1 && t.value)) return;
+    e.preventDefault();
+    hist = e.key === 'ArrowUp' ? Math.min(hist + 1, mine.length - 1) : hist - 1;
+    t.value = hist < 0 ? '' : mine[hist]; grow();
+  }
+};
+$('#input').oninput = e => {
+  grow(); $('#keys').hidden = true;
+  const v = e.target.value;
+  if (/^\/\S*$/.test(v)) openMenu(v); else closeMenu();
+};
+
+all('[data-c]').forEach(b => b.onclick = () => switchTo(b.dataset.c));
 all('.tab').forEach(b => b.onclick = () => openTab(b.dataset.t));
-$('#new').onclick = () => { if (busy[cur]) return; chats[cur] = []; tab = ''; save(); render(); };
-$('#send').onclick = () => send();
-$('#input').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } };
-$('#input').oninput = e => { e.target.style.height = ''; e.target.style.height = e.target.scrollHeight + 'px'; };
+$('#new').onclick = clear;
+$('#send').onclick = () => busy[cur] ? api.stop(cur) : send();
+$('#scroll').onmouseup = () => { if (!getSelection().toString() && !tab) $('#input').focus(); };
+addEventListener('keydown', e => {
+  if (e.ctrlKey && e.code === 'KeyB') { e.preventDefault(); document.body.classList.toggle('closed'); }
+  if (e.ctrlKey && e.code === 'KeyL') { e.preventDefault(); clear(); }
+  if (e.ctrlKey && /^Digit[123]$/.test(e.code)) { e.preventDefault(); switchTo(['nvidia', 'dev', 'console'][e.code.slice(-1) - 1]); }
+  if (e.key === 'Escape') { if (busy[cur]) api.stop(cur); else if (tab) openTab(''); else $('#keys').hidden = true; }
+});
 render();
+$('#input').focus();
