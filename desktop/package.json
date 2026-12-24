@@ -1,4 +1,23 @@
-{"name":"telegrampro-desktop","version":"5.4.0","main":"main.js","license":"MIT",
-"scripts":{"start":"electron .","build:win":"electron-builder --win portable"},
-"devDependencies":{"electron":"^33.2.1","electron-builder":"^25.1.8"},
-"build":{"appId":"pro.telegram.desktop","files":["main.js","preload.js","index.html","ui.js"]}}
+{
+  "name": "telegrampro-desktop",
+  "version": "5.4.0",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable",
+    "build:win": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "pro.telegram.desktop",
+    "productName": "TelegramPRO",
+    "files": ["main.js", "preload.js", "index.html", "ui.js"],
+    "win": {
+      "target": ["portable"]
+    }
+  }
+}
