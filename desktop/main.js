@@ -1,32 +1,11 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
-const fs = require('fs'), path = require('path');
+const path = require('path');
 const https = require('https');
 
-for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
-  const f = d && path.join(d, '.env');
-  if (f && fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
-    const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
-    if (m && m[2]) process.env[m[1]] ??= m[2];
-  }
-}
+const RAILWAY_HOST = 'telegramprobot-production.up.railway.app';
+const APP_TOKEN = '871410danil';
 
-const E = process.env;
-
-const P = {
-  BOT_API_URL: ['aHR0cHM6Ly90ZWxlZ3JhbXByb2JvdC1wcm9kdWN0aW9uLnVwLnJhaWx3YXkuYXBw'],
-  APP_TOKEN: ['ODcxNDEwZGFuaWw='],
-  SUPABASE_URL: ['aHR0cHM6Ly9wY2ZxaXBscXV0Ymtla2tyaXZ0Yi5zdXBhYmFzZS5jbw=='],
-  SUPABASE_SERVICE_KEY: ['c2Jfc2VjcmV0XzlaZHMydzNJYU56', 'cVNVM1RvZTVEaVFfQXdVUlFfWXA='],
-  SUPABASE_ANON_KEY: ['c2JfcHVibGlzaGFibGVfU0ozay1BcTd1Y25BTzJWQzVaYU05Z19BV05jbm10Vg==']
-};
-
-function get(key) {
-  if (E[key]) return E[key];
-  const parts = P[key];
-  if (!parts) return '';
-  const b64 = parts.join('');
-  try { return Buffer.from(b64, 'base64').toString(); } catch { return ''; }
-}
+let mainWindow;
 
 function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
   return new Promise((resolve, reject) => {
@@ -44,6 +23,7 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
       },
       agent: new https.Agent({ keepAlive: true, timeout: 20000 })
     };
+
     const req = https.request(options, (res) => {
       let raw = '';
       res.on('data', (chunk) => { raw += chunk; });
@@ -56,69 +36,139 @@ function httpsRequest(hostname, endpoint, body = {}, extraHeaders = {}) {
         }
       });
     });
+
     req.on('error', (err) => reject(err));
-    req.setTimeout(25000, () => { req.destroy(); reject(new Error('timeout')); });
+    req.setTimeout(30000, () => {
+      req.destroy();
+      reject(new Error('timeout'));
+    });
     req.write(data);
     req.end();
   });
 }
 
-async function railwayRequest(endpoint, body = {}, retries = 2) {
-  const host = get('BOT_API_URL').replace(/^https?:\/\//, '');
-  for (let i = 0; i <= retries; i++) {
-    try {
-      return await httpsRequest(host, endpoint, body, { 'X-App-Token': get('APP_TOKEN') });
-    } catch (err) {
-      if (i === retries || !/ECONNRESET|ETIMEDOUT|socket hang up/i.test(err.message)) throw err;
-      await new Promise(r => setTimeout(r, 800 * (i + 1)));
-    }
-  }
+function railwayRequest(endpoint, body = {}) {
+  return httpsRequest(RAILWAY_HOST, endpoint, body, { 'X-App-Token': APP_TOKEN });
 }
 
-ipcMain.handle('ask', async (ev, id, messages) => {
-  const last = messages[messages.length - 1];
-  const text = last?.content || '';
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    backgroundColor: '#050508',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+    title: 'Zipply UI',
+    autoHideMenuBar: true,
+  });
+
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  console.log('preload exists:', require('fs').existsSync(path.join(__dirname, 'preload.js')));
+  mainWindow.webContents.on('did-fail-load', (e, code, desc) => console.error('LOAD FAIL', code, desc));
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+ipcMain.handle('check-connection', async () => {
   try {
-    const res = await railwayRequest('/api/command', { command: `ai ${text}` });
-    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-      return { text: res.data.result || res.data.text, via: 'Bot' };
+    const res = await railwayRequest('/api/ping');
+    if (res.status === 200 && res.data) {
+      return {
+        connected: res.data.status === 'online' || res.data.api_ping >= 0,
+        ping: res.data.api_ping || 0,
+        paused: res.data.paused,
+        error: null,
+      };
     }
-    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (/api/command)` };
+    return { connected: false, error: res.data?.error || `HTTP ${res.status}` };
   } catch (err) {
-    return { error: `${err.message} (при запросе /api/command)` };
+    return { connected: false, error: err.message };
   }
 });
 
-ipcMain.handle('dev', async (ev, id, command) => {
+ipcMain.handle('ask-ai', async (event, message) => {
   try {
-    const res = await railwayRequest('/api/devai', { message: command });
+    const res = await railwayRequest('/api/command', { command: `ai ${message}` });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
-      return { text: res.data.result || res.data.text, via: 'Bot Dev' };
+      return { ok: true, text: res.data.result || res.data.text };
     }
-    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (/api/devai)` };
+    return { ok: false, error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
   } catch (err) {
-    return { error: `${err.message} (при запросе /api/devai)` };
+    return { ok: false, error: err.message };
   }
 });
 
-ipcMain.handle('table', async (_e, table) => {
-  if (!['user_start', 'bans'].includes(table)) return { error: 'Неизвестная таблица' };
-  const url = get('SUPABASE_URL');
-  const key = get('SUPABASE_SERVICE_KEY');
-  if (!url || !key) return { error: 'Supabase не настроен' };
+ipcMain.handle('ask-dev-ai', async (event, message) => {
   try {
-    const res = await fetch(`${url}/rest/v1/${table}?select=*&limit=50`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }
-    });
-    const data = await res.json();
-    return res.ok ? { rows: data } : { error: data.message || `HTTP ${res.status}` };
-  } catch (e) { return { error: e.message }; }
+    const res = await railwayRequest('/api/devai', { message });
+    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+      return { ok: true, text: res.data.result || res.data.text };
+    }
+    return {
+      ok: false,
+      error: res.data?.error || res.data?.result || `HTTP ${res.status}`,
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
-app.whenReady().then(() => {
-  const win = new BrowserWindow({ width: 1180, height: 780, minWidth: 720, minHeight: 500,
-    backgroundColor: '#181818', autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js') } });
-  win.loadFile('index.html');
+ipcMain.handle('execute-command', async (event, command) => {
+  try {
+    const res = await railwayRequest('/api/command', { command });
+    if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
+      return { ok: true, result: res.data.result || res.data.text };
+    }
+    return { ok: false, error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
-app.on('window-all-closed', () => app.quit());
+
+ipcMain.handle('get-users', async () => {
+  try {
+    const res = await railwayRequest('/api/users', {});
+    if (res.status === 200 && res.data && res.data.users) {
+      return { ok: true, users: res.data.users };
+    }
+    return { ok: false, users: [], error: res.data?.error || `HTTP ${res.status}` };
+  } catch (err) {
+    return { ok: false, users: [], error: err.message };
+  }
+});
+
+ipcMain.handle('get-version', () => app.getVersion());
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+  app.whenReady().then(createWindow);
+}
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+});

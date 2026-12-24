@@ -1,28 +1,31 @@
 {
-  "name": "telegrampro-desktop",
-  "version": "5.0.0",
-  "description": "TelegramPRO Desktop",
-  "author": "Hredriny1",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Hredriny1/telegramPRObot.git"
-  },
+  "name": "desktop",
+  "productName": "Zipply UI",
+  "version": "1.1.0",
+  "description": "Desktop control for TelegramPRO bot",
   "main": "main.js",
-  "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win portable --publish never"
+    "build": "electron-builder --win portable --publish never"
   },
   "devDependencies": {
-    "electron": "^33.2.1",
-    "electron-builder": "^25.1.8"
+    "electron": "^28.3.3",
+    "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "pro.telegram.desktop",
-    "files": ["main.js", "preload.js", "index.html", "ui.js"],
+    "appId": "com.zipply.ui",
+    "productName": "ZipplyUI",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!dist"
+    ],
     "win": {
-      "target": "portable",
-      "artifactName": "TelegramPRO-Desktop-${version}-portable.exe"
+      "target": [
+        "portable"
+      ]
     },
     "publish": null
   }

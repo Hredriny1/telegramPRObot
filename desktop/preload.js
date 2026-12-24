@@ -1,8 +1,10 @@
-const { contextBridge, ipcRenderer: r } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
+
 contextBridge.exposeInMainWorld('api', {
-  ask: (id, messages) => r.invoke('ask', id, messages),
-  stop: id => r.send('stop', id),
-  onChunk: cb => r.on('chunk', (_e, id, t) => cb(id, t)),
-  dev: (id, cmd) => r.invoke('dev', id, cmd),
-  table: name => r.invoke('table', name)
+  getVersion: () => ipcRenderer.invoke('get-version'),
+  checkConnection: () => ipcRenderer.invoke('check-connection'),
+  askAI: (message) => ipcRenderer.invoke('ask-ai', message),
+  askDevAI: (message) => ipcRenderer.invoke('ask-dev-ai', message),
+  executeCommand: (command) => ipcRenderer.invoke('execute-command', command),
+  getUsers: () => ipcRenderer.invoke('get-users')
 });
