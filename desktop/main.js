@@ -89,7 +89,7 @@ ipcMain.handle('ask', async (ev, id, messages) => {
   }
 });
 
-ipcMain.handle('dev', async (ev, command) => {
+ipcMain.handle('dev', async (ev, id, command) => {
   try {
     const res = await railwayRequest('/api/devai', { message: command });
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {

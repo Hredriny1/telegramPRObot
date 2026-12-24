@@ -1,6 +1,6 @@
 {
   "name": "telegrampro-desktop",
-  "version": "2.0.0",
+  "version": "5.0.0",
   "description": "TelegramPRO Desktop",
   "author": "Hredriny1",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "build": {
     "appId": "pro.telegram.desktop",
-    "files": ["main.js", "preload.js", "index.html", "app.js"],
+    "files": ["main.js", "preload.js", "index.html", "ui.js"],
     "win": {
       "target": "portable",
       "artifactName": "TelegramPRO-Desktop-${version}-portable.exe"
