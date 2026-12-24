@@ -1,1 +1,72 @@
-PLACEHOLDER
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>TelegramPRO</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box;margin:0}
+body{display:flex;height:100vh;background:#181818;color:#ececec;font:14px/1.6 "Segoe UI",system-ui,sans-serif}
+button,textarea,input{font:inherit;color:inherit;border:0;background:none;outline-color:#888}
+button{cursor:pointer;border-radius:8px;padding:5px 9px}
+button:hover,.on{background:#333}
+[hidden]{display:none!important}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+aside{width:286px;flex:none;background:#1f1f1f;border-right:1px solid #2e2e2e;padding:8px;display:flex;flex-direction:column;gap:2px;overflow:hidden;transition:width .2s,padding .2s,visibility .2s}
+body.closed aside{width:0;padding:8px 0;border:0;visibility:hidden}
+aside button{text-align:left;white-space:nowrap}
+aside button svg{margin-right:10px}
+aside p{color:#8f8f8f;font-size:12px;padding:20px 9px 4px}
+#find{padding:5px 9px;background:#2a2a2a;border-radius:8px}
+#who{margin-top:auto;border-top:1px solid #2e2e2e;padding:10px 6px 2px;white-space:nowrap}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;gap:6px;align-items:center;padding:8px 12px;height:46px}
+header b{font-weight:500;margin-right:auto}
+#scroll{flex:1;overflow:auto;padding:0 24px}
+#log,#box,#data,#note{max-width:768px;margin:0 auto;width:100%}
+.user{margin:20px 0 4px auto;width:fit-content;max-width:75%;background:#262626;padding:10px 16px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin:22px 0 4px;overflow-wrap:anywhere}
+.ai p{margin:0 0 12px;white-space:pre-wrap}
+.ai ul{margin:0 0 12px;padding-left:24px}
+.ai h4{font-size:16px;margin:16px 0 8px}
+.ai code{background:#262626;border:1px solid #383838;border-radius:5px;padding:0 4px;font:13px Consolas,monospace}
+.ai pre{background:#111;border:1px solid #303030;border-radius:10px;padding:12px;overflow:auto;margin-bottom:12px;font:13px/1.5 Consolas,monospace}
+.ai small{color:#8f8f8f}
+.acts{display:flex;gap:2px;color:#999}
+.acts button{padding:2px 6px}
+.u{justify-content:flex-end;opacity:0;transition:opacity .15s}
+.user:hover+.u,.u:hover,.u:focus-within{opacity:1}
+.wait::after{content:"●";animation:p 1s infinite alternate}
+@keyframes p{to{opacity:.2}}
+#empty{font-size:28px;text-align:center;margin-top:25vh}
+footer{padding:6px 24px 8px}
+#box{background:#2a2a2a;border:1px solid #3a3a3a;border-radius:14px;padding:9px 10px;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:200px;padding:3px;outline:0}
+#send{background:#d97757;color:#fff;padding:5px 7px}
+#send:hover{background:#c4633f}
+#note{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#8f8f8f;padding-top:6px}
+table{border-collapse:collapse;font-size:13px;width:100%}td,th{border:1px solid #333;padding:6px 10px;text-align:left}
+#data{overflow:auto}
+#send{width:30px;height:30px;flex:none;padding:0;border-radius:8px;display:grid;place-items:center;position:relative}
+#send[hidden]{display:none}
+#send svg{width:18px;height:18px;stroke-width:2}
+#box{background:#2c2c2c;padding:8px 8px 8px 12px;align-items:flex-end}
+textarea{min-height:30px}
+[data-tip]:hover::after{content:attr(data-tip) "  " attr(data-key);position:absolute;top:calc(100% + 8px);right:0;white-space:pre;background:#0a0a0a;color:#fff;font:600 12px/1.4 "Segoe UI",sans-serif;padding:5px 9px;border-radius:7px;pointer-events:none;z-index:5}
+#send.stop,#send.stop:hover{background:#3a3a3a}
+#send.stop svg{fill:#fff;stroke:#fff}
+body.term .ai,body.term .user{font-family:Consolas,monospace;font-size:13px}
+</style></head><body>
+<aside>
+<button id="hide" title="Ctrl+B"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>Скрыть панель</button>
+<button id="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Создать</button>
+<button id="search"><svg viewBox="0 0 24 24"><circle cx=11 cy=11 r=6 /><path d='m16 16 4 4'/></svg>Поиск</button><input id="find" placeholder="Название чата" hidden>
+<p>Чаты</p>
+<button data-c="nvidia">NVIDIA AI</button>
+<button data-c="dev">Dev AI</button>
+<button data-c="console">Console</button>
+<div id="who">TelegramPRO · v5</div>
+</aside>
+<main>
+<header><button id="show" hidden title="Показать панель (Ctrl+B)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button><b id="title"></b>
+<button class="tab" data-t="">Чат</button><button class="tab" data-t="user_start">Пользователи</button><button class="tab" data-t="bans">Баны</button></header>
+<div id="scroll"><div id="log"></div><div id="data" hidden></div></div>
+<footer><div id="box"><textarea id="input" rows="1"></textarea><button id="send" data-key="Enter"></button></div><div id="note"><span>ИИ может ошибаться. Проверяйте ответы.</span><span id="model"></span></div></footer>
+</main>
+<script src="ui.js"></script></body></html>
