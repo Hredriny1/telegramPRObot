@@ -83,7 +83,7 @@ ipcMain.handle('ask', async (ev, id, messages) => {
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { text: res.data.result || res.data.text, via: 'Bot' };
     }
-    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (${endpoint})` };
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (/api/command)` };
   } catch (err) {
     return { error: `${err.message} (при запросе /api/command)` };
   }
