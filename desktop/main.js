@@ -83,9 +83,9 @@ ipcMain.handle('ask', async (ev, id, messages) => {
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { text: res.data.result || res.data.text, via: 'Bot' };
     }
-    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (${endpoint})` };
   } catch (err) {
-    return { error: err.message };
+    return { error: `${err.message} (при запросе /api/command)` };
   }
 });
 
@@ -95,9 +95,9 @@ ipcMain.handle('dev', async (ev, id, command) => {
     if (res.status === 200 && res.data && (res.data.result || res.data.text)) {
       return { text: res.data.result || res.data.text, via: 'Bot Dev' };
     }
-    return { error: res.data?.error || res.data?.result || `HTTP ${res.status}` };
+    return { error: res.data?.error || res.data?.result || `HTTP ${res.status} (/api/devai)` };
   } catch (err) {
-    return { error: err.message };
+    return { error: `${err.message} (при запросе /api/devai)` };
   }
 });
 
@@ -111,7 +111,7 @@ ipcMain.handle('table', async (_e, table) => {
       headers: { apikey: key, Authorization: `Bearer ${key}` }
     });
     const data = await res.json();
-    return res.ok ? { rows: data } : { error: data.message };
+    return res.ok ? { rows: data } : { error: data.message || `HTTP ${res.status}` };
   } catch (e) { return { error: e.message }; }
 });
 

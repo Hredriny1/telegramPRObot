@@ -6,6 +6,13 @@ let cur = 'nvidia', tab = '';
 const busy = {};
 const save = () => { try { localStorage.chats = JSON.stringify(chats); } catch {} };
 
+function logConsole(text) {
+  const line = { role: 'assistant', content: text, via: 'Console' };
+  chats.console.push(line);
+  if (cur === 'console' && !tab) render();
+  save();
+}
+
 const icon = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 const I = { copy: 'M9 9h11v11H9zM5 15H4V4h11v1', retry: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4', edit: 'M4 20l4-1L19 8l-3-3L5 16z', up: 'M12 19V5M6 11l6-6 6 6', stop: 'M7 7h10v10H7z' };
 
@@ -58,8 +65,13 @@ async function send() {
   let res;
   try { res = id !== 'nvidia' ? await api.dev(id, text) : await api.ask(id, history); }
   catch (e) { res = { error: e.message }; }
-  if (res.error) { reply.content = res.error; reply.failed = true; }
-  else { reply.content = res.text || 'No response'; }
+  if (res.error) {
+    reply.content = res.error;
+    reply.failed = true;
+    logConsole(`[ERROR] ${id.toUpperCase()}: ${res.error}`);
+  } else {
+    reply.content = res.text || 'No response';
+  }
   reply.via = res.via;
   delete busy[id]; save(); render();
 }
@@ -69,7 +81,11 @@ async function openTab(name) {
   const box = $('#data'); box.textContent = 'Загрузка…';
   const res = await api.table(name);
   if (tab !== name) return;
-  if (res.error || !res.rows.length) { box.textContent = res.error || 'Записей нет'; return; }
+  if (res.error || !res.rows.length) {
+    box.textContent = res.error || 'Записей нет';
+    if (res.error) logConsole(`[ERROR] TABLE ${name}: ${res.error}`);
+    return;
+  }
   const t = el('table'), keys = Object.keys(res.rows[0]);
   const row = (vals, tag) => { const tr = el('tr'); vals.forEach(v => tr.append(el(tag, v))); t.append(tr); };
   row(keys, 'th'); res.rows.forEach(r => row(keys.map(k => r[k]), 'td'));
