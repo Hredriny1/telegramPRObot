@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
+// .env: рядом с portable exe или в папке приложения
 for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
   const f = d && path.join(d, '.env');
   if (f && fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
@@ -50,6 +51,7 @@ ipcMain.handle('ask', async (ev, id, messages) => {
 });
 ipcMain.on('stop', (_e, id) => running.get(id)?.abort('stop'));
 
+// Dev AI: та же логика, что в репозитории
 ipcMain.handle('dev', async (_e, id, command) => {
   const ctl = new AbortController(); running.set(id, ctl);
   try {
