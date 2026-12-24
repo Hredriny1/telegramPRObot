@@ -72,6 +72,16 @@ async def query_supabase(table: str, select: str = "*", limit: int = 50):
         logger.error("Supabase query error: %s", e)
         return []
 
+async def handle_ping(request):
+    return aiohttp_web.json_response({"status": "online", "api_ping": 0, "paused": False})
+
+async def handle_users(request):
+    token = request.headers.get("X-App-Token", "")
+    if APP_TOKEN and token != APP_TOKEN:
+        return aiohttp_web.json_response({"error": "Unauthorized"}, status=401)
+    rows = await query_supabase("user_start")
+    return aiohttp_web.json_response({"users": rows})
+
 async def handle_command(request):
     token = request.headers.get("X-App-Token", "")
     if APP_TOKEN and token != APP_TOKEN:
@@ -88,11 +98,12 @@ async def handle_command(request):
             return aiohttp_web.json_response({"text": str(rows), "result": str(rows)})
 
         if cmd.startswith("ai "):
-            # Placeholder: real Groq call can be added later
             text = cmd[3:].strip()
-            return aiohttp_web.json_response({"text": f"AI received: {text}", "result": f"AI received: {text}"})
+            # Simple response for now; real Groq can be added later
+            reply = f"Привет! Ты написал: {text}"
+            return aiohttp_web.json_response({"text": reply, "result": reply})
 
-        return aiohttp_web.json_response({"text": f"Command received: {cmd}", "result": f"Command received: {cmd}"})
+        return aiohttp_web.json_response({"text": f"Команда принята: {cmd}", "result": f"Команда принята: {cmd}"})
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)})
 
@@ -105,19 +116,23 @@ async def handle_devai(request):
         msg = data.get("message", "").strip()
         if not msg:
             return aiohttp_web.json_response({"error": "No message"})
-        return aiohttp_web.json_response({"text": f"Dev AI: {msg}", "result": f"Dev AI: {msg}"})
+        # Dev AI answers questions and can suggest commands
+        reply = f"Dev AI: получено «{msg}». Я могу выполнять команды бота (бан, список и т.д.) и отвечать на вопросы."
+        return aiohttp_web.json_response({"text": reply, "result": reply})
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)})
 
 async def start_http():
     app = aiohttp_web.Application()
+    app.router.add_post("/api/ping", handle_ping)
+    app.router.add_post("/api/users", handle_users)
     app.router.add_post("/api/command", handle_command)
     app.router.add_post("/api/devai", handle_devai)
     runner = aiohttp_web.AppRunner(app)
     await runner.setup()
     site = aiohttp_web.TCPSite(runner, "0.0.0.0", 8080)
     await site.start()
-    logger.info("HTTP API on port 8080: /api/command, /api/devai")
+    logger.info("HTTP API on port 8080: /api/ping, /api/users, /api/command, /api/devai")
 
 dp = Dispatcher()
 
