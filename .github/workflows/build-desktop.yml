@@ -49,9 +49,11 @@ jobs:
           name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
             Portable desktop app.
-            Положи .env рядом с exe.
+            Ключи вшиты, .env не нужен.
             
-            Пример .env смотри в desktop/.env.example
+            Запускай TelegramPRO-portable.exe
           files: C:\TelegramPRO-portable.exe
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
