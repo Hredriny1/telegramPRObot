@@ -94,7 +94,7 @@ async function openTab(name) {
 const panel = closed => { document.body.classList.toggle('closed', closed); };
 $('#hide').onclick = () => panel(true);
 $('#show').onclick = () => panel(!document.body.classList.contains('closed'));
-$('#extraBtn').onclick = () => {}; // placeholder, does nothing
+$('#extraBtn').onclick = () => {}; // placeholder
 all('[data-c]').forEach(b => b.onclick = () => { cur = b.dataset.c; tab = ''; render(); $('#input').focus(); });
 all('.tab').forEach(b => b.onclick = () => openTab(b.dataset.t));
 $('#new').onclick = () => { if (busy[cur]) return; chats[cur] = []; tab = ''; save(); render(); };
