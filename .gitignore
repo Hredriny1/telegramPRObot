@@ -9,3 +9,5 @@ build/
 *.exe
 *.log
 .DS_Store
+baked-env.js
+desktop/baked-env.js

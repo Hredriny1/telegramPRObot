@@ -2,21 +2,26 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
 const { Agent, setGlobalDispatcher } = require('undici');
 
-// Увеличиваем таймаут подключения и форсируем IPv4 (частая причина UND_ERR_CONNECT_TIMEOUT)
 setGlobalDispatcher(new Agent({
   connect: { timeout: 30000 },
   headersTimeout: 60000,
   bodyTimeout: 60000
 }));
 
-// .env: рядом с portable exe или в папке приложения
+let baked = {};
+try { baked = require('./baked-env'); } catch {}
+for (const [k, v] of Object.entries(baked)) {
+  if (v && !process.env[k]) process.env[k] = String(v);
+}
+
 for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
   const f = d && path.join(d, '.env');
   if (f && fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
-    const m = l.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
-    if (m && m[2]) process.env[m[1]] ??= m[2];
+    const m = l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+    if (m && m[2]) process.env[m[1]] = m[2];
   }
 }
+
 const E = process.env, running = new Map();
 const providers = () => [
   ['NVIDIA', 'https://integrate.api.nvidia.com/v1', E.NVIDIA_API_KEY, E.NVIDIA_MODEL || 'nvidia/nemotron-3-super-120b-a12b'],
@@ -55,12 +60,13 @@ ipcMain.handle('ask', async (ev, id, messages) => {
         if (got || ctl.signal.aborted) break;
       } finally { clearTimeout(timer); }
     }
-    return { error: errors.join('\n') || 'Добавьте NVIDIA_API_KEY или GROQ_API_KEY в файл .env и перезапустите.' };
+    const why = errors.join('\n');
+    if (why) return { error: why };
+    return { error: 'В сборку не вшиты NVIDIA_API_KEY и GROQ_API_KEY. Их нет в GitHub Secrets, поэтому приложение слепое.' };
   } finally { running.delete(id); }
 });
 ipcMain.on('stop', (_e, id) => running.get(id)?.abort('stop'));
 
-// Dev AI: та же логика, что в репозитории
 ipcMain.handle('dev', async (_e, id, command) => {
   const ctl = new AbortController(); running.set(id, ctl);
   try {
@@ -77,7 +83,7 @@ ipcMain.handle('dev', async (_e, id, command) => {
 });
 ipcMain.handle('table', async (_e, table) => {
   if (!['user_start', 'bans'].includes(table)) return { error: 'Неизвестная таблица' };
-  if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY) return { error: 'Supabase не настроен в .env' };
+  if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY) return { error: 'Supabase не вшит в сборку (нет секретов SUPABASE_URL / SUPABASE_SERVICE_KEY).' };
   try {
     const res = await fetch(`${E.SUPABASE_URL}/rest/v1/${table}?select=*&limit=50`, {
       headers: { apikey: E.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_KEY}` }

@@ -21,7 +21,8 @@
       "main.js",
       "preload.js",
       "index.html",
-      "ui.js"
+      "ui.js",
+      "baked-env.js"
     ],
     "publish": null,
     "productName": "TelegramPRO"

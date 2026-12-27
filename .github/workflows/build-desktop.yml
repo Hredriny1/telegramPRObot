@@ -14,10 +14,53 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
     steps:
+      - name: TLS check
+        shell: pwsh
+        env:
+          TLS_PIN: ${{ secrets.TLS_PIN }}
+          TLS_KEY: ${{ secrets.TLS_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrEmpty($env:TLS_KEY)) {
+            Write-Host 'TLS_KEY = EMPTY (secret not set)'
+          } else {
+            Write-Host "TLS_KEY = set len=$($env:TLS_KEY.Length)"
+          }
+          $hosts = @(
+            'telegramprobot-production.up.railway.app',
+            'api.groq.com',
+            'integrate.api.nvidia.com'
+          )
+          foreach ($h in $hosts) {
+            $code = & curl.exe -sS -o NUL -w '%{http_code}' --max-time 25 "https://$h/"
+            if ($LASTEXITCODE -ne 0) { throw "TLS failed: $h (curl exit $LASTEXITCODE)" }
+            Write-Host "TLS OK $h HTTP $code"
+          }
+          Add-Type -AssemblyName System.Net.Http
+          $handler = New-Object System.Net.Http.HttpClientHandler
+          $client = New-Object System.Net.Http.HttpClient($handler)
+          $client.Timeout = [TimeSpan]::FromSeconds(25)
+          $null = $client.GetAsync('https://telegramprobot-production.up.railway.app/').GetAwaiter().GetResult()
+          $cert = $handler.SslOptions
+          Write-Host 'TLS handshake to bot host succeeded'
+          if (-not [string]::IsNullOrEmpty($env:TLS_PIN)) {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $tcp.Connect('telegramprobot-production.up.railway.app', 443)
+            $cb = [System.Net.Security.RemoteCertificateValidationCallback]{ param($a,$b,$c,$d) return $true }
+            $ssl = New-Object System.Net.Security.SslStream($tcp.GetStream(), $false, $cb)
+            $ssl.AuthenticateAsClient('telegramprobot-production.up.railway.app')
+            $raw = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($ssl.RemoteCertificate)
+            $sha = [System.BitConverter]::ToString($raw.GetCertHash([System.Security.Cryptography.HashAlgorithmName]::SHA256)).Replace('-', '')
+            $pin = ($env:TLS_PIN -replace '[:\s]', '').ToUpper()
+            Write-Host "TLS pin live=$sha"
+            if ($sha -ne $pin) { throw 'TLS pin mismatch for telegramprobot-production.up.railway.app' }
+            Write-Host 'TLS pin match'
+            $ssl.Dispose(); $tcp.Dispose()
+          } else {
+            Write-Host 'TLS_PIN = EMPTY, chain check only'
+          }
+
       - uses: actions/checkout@v4
 
       - name: Setup Node
@@ -26,9 +69,44 @@ jobs:
           node-version: '22'
 
       - name: Install
+        working-directory: desktop
         run: npm install
 
+      - name: Bake secrets into app
+        working-directory: desktop
+        shell: pwsh
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEY2: ${{ secrets.GROQ_API_KEY2 }}
+          APP_TOKEN: ${{ secrets.APP_TOKEN }}
+          BOT_API_URL: ${{ secrets.BOT_API_URL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          TLS_KEY: ${{ secrets.TLS_KEY }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL }}
+          GROQ_MODEL: ${{ secrets.GROQ_MODEL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $names = @(
+            'NVIDIA_API_KEY','GROQ_API_KEY','GROQ_API_KEY2','APP_TOKEN','BOT_API_URL',
+            'SUPABASE_URL','SUPABASE_SERVICE_KEY','SUPABASE_ANON_KEY','TLS_KEY',
+            'ENCRYPTION_KEY','NVIDIA_MODEL','GROQ_MODEL'
+          )
+          foreach ($n in $names) {
+            $v = [Environment]::GetEnvironmentVariable($n)
+            if ([string]::IsNullOrEmpty($v)) { Write-Host "$n = EMPTY" }
+            else { Write-Host "$n = set len=$($v.Length)" }
+          }
+          if ([string]::IsNullOrEmpty($env:NVIDIA_API_KEY) -and [string]::IsNullOrEmpty($env:GROQ_API_KEY)) {
+            throw 'GitHub Secrets пустые: нет NVIDIA_API_KEY и нет GROQ_API_KEY. Сборка остановлена, чтобы не выпустить слепое приложение.'
+          }
+          node -e "const fs=require('fs'); const keys=['NVIDIA_API_KEY','GROQ_API_KEY','GROQ_API_KEY2','APP_TOKEN','BOT_API_URL','SUPABASE_URL','SUPABASE_SERVICE_KEY','SUPABASE_ANON_KEY','TLS_KEY','ENCRYPTION_KEY','NVIDIA_MODEL','GROQ_MODEL']; const o={}; for (const k of keys) if (process.env[k]) o[k]=process.env[k]; fs.writeFileSync('baked-env.js','module.exports='+JSON.stringify(o)+'\n'); console.log('baked keys:', Object.keys(o).join(','));"
+
       - name: Build portable
+        working-directory: desktop
         run: npm run build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -36,8 +114,8 @@ jobs:
       - name: Find and upload portable
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
-          if (-not $exe) { $exe = Get-ChildItem dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
+          $exe = Get-ChildItem desktop\dist -Filter "*portable*.exe" -Recurse | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem desktop\dist -Filter "*.exe" -Recurse | Select-Object -First 1 }
           if (-not $exe) { throw "No portable exe found" }
           Copy-Item $exe.FullName "C:\TelegramPRO-portable.exe"
           Write-Host "EXE ready: $($exe.Name)"
@@ -49,9 +127,8 @@ jobs:
           name: TelegramPRO Desktop ${{ github.run_number }}
           body: |
             Portable desktop app.
-            Ключи вшиты, .env не нужен.
-            
-            Запускай TelegramPRO-portable.exe
+            Ключи берутся из GitHub Secrets и вшиваются на сборке.
+            Первый шаг — проверка TLS.
           files: C:\TelegramPRO-portable.exe
           draft: false
           prerelease: false
