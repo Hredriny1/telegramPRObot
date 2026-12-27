@@ -74,8 +74,8 @@ logger.info("● Telegram Bot")
 logger.info("  Owner: %s", OWNER_ID)
 logger.info("  DB: Supabase")
 
-async def ai_chat_stream(messages: list, max_tokens: int = 2048, cb=None) -> str | None:
-    """Groq (ключ 1) → Groq (ключ 2) → OpenRouter. cb(chunk) стримит куски ответа."""
+async def ai_chat(messages: list, max_tokens: int = 2048) -> str | None:
+    """Groq (ключ 1) → Groq (ключ 2) → OpenRouter. Возвращает готовый текст."""
     attempts = []
     for key in [GROQ_API_KEY, GROQ_API_KEY2]:
         if key:
@@ -90,26 +90,15 @@ async def ai_chat_stream(messages: list, max_tokens: int = 2048, cb=None) -> str
         return None
     for url, headers, extra in attempts:
         try:
-            full = []
             async with aiohttp.ClientSession() as s:
-                async with s.post(url, headers=headers, json={**extra, "messages": messages, "max_tokens": max_tokens, "stream": True}, timeout=aiohttp.ClientTimeout(total=90)) as r:
+                async with s.post(url, headers=headers, json={**extra, "messages": messages, "max_tokens": max_tokens}, timeout=aiohttp.ClientTimeout(total=90)) as r:
                     if r.status != 200:
                         logger.error("AI HTTP %s from %s: %s", r.status, url.split("/")[2], (await r.text())[:200])
                         continue
-                    async for raw in r.content:
-                        line = raw.decode("utf-8", "ignore").strip()
-                        if not line.startswith("data:") or "[DONE]" in line:
-                            continue
-                        try:
-                            delta = json.loads(line[5:]).get("choices", [{}])[0].get("delta", {}).get("content")
-                        except Exception:
-                            continue
-                        if delta:
-                            full.append(delta)
-                            if cb:
-                                cb(delta)
-            if full:
-                return "".join(full)
+                    data = await r.json()
+                    text = (data.get("choices") or [{}])[0].get("message", {}).get("content")
+                    if text:
+                        return text
         except Exception as e:
             logger.error("AI error via %s: %s", url.split("/")[2], e)
             continue
@@ -163,6 +152,10 @@ async def query_supabase(table: str, select: str = "*", limit: int = 50):
         logger.error("Supabase query error: %s", e)
         return []
 
+async def handle_health(request):
+    """Railway healthcheck: GET /health must return 200."""
+    return aiohttp_web.json_response({"status": "online"})
+
 async def handle_ping(request):
     return aiohttp_web.json_response({"status": "online", "api_ping": 0, "paused": False})
 
@@ -190,7 +183,7 @@ async def handle_command(request):
 
         if cmd.startswith("ai "):
             text = cmd[3:].strip()
-            reply = await ai_chat_stream([
+            reply = await ai_chat([
                 {"role": "system", "content": "Ты — AI-ассистент внутри Telegram-бота TelegramPRO. Отвечай кратко и по делу на русском."},
                 {"role": "user", "content": text},
             ])
@@ -218,7 +211,7 @@ async def handle_devai(request):
             *history,
             {"role": "user", "content": msg},
         ]
-        reply = await ai_chat_stream(messages, max_tokens=600)
+        reply = await ai_chat(messages, max_tokens=600)
         if not reply:
             return aiohttp_web.json_response({"error": "Dev AI недоступен: проверь GROQ_API_KEY / OPENROUTER_API_KEY на Railway"}, status=502)
         await dev_save_history(session_id, msg, reply)
@@ -226,53 +219,19 @@ async def handle_devai(request):
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)}, status=500)
 
-async def handle_ai_proxy(request):
-    """OpenAI-совместимый SSE-прокси для обычного AI в приложении."""
-    token = request.headers.get("X-App-Token", "")
-    if APP_TOKEN and token != APP_TOKEN:
-        return aiohttp_web.json_response({"error": "Unauthorized"}, status=401)
-    try:
-        data = await request.json()
-        messages = data.get("messages") or []
-        if not messages:
-            return aiohttp_web.json_response({"error": "No messages"}, status=400)
-
-        response = aiohttp_web.StreamResponse()
-        response.content_type = "text/event-stream"
-        got_any = False
-        await response.prepare(request)
-
-        def cb(chunk):
-            nonlocal got_any
-            got_any = True
-
-        reply = await ai_chat_stream(messages, max_tokens=4096, cb=cb)
-        if reply:
-            await response.write(f"data: {json.dumps({'choices': [{'delta': {'content': reply}}]})}\n\n".encode())
-        await response.write(b"data: [DONE]\n\n")
-        await response.write_eof()
-        if not reply:
-            return aiohttp_web.json_response({"error": "AI недоступен: провайдеры не ответили"}, status=502)
-        return response
-    except Exception as e:
-        logger.error("AI proxy: %s", e)
-        try:
-            return aiohttp_web.json_response({"error": str(e)}, status=502)
-        except Exception:
-            return aiohttp_web.json_response({"error": str(e)}, status=502)
-
 async def start_http():
     app = aiohttp_web.Application()
+    app.router.add_get("/health", handle_health)
+    app.router.add_get("/", handle_health)
     app.router.add_post("/api/ping", handle_ping)
     app.router.add_post("/api/users", handle_users)
     app.router.add_post("/api/command", handle_command)
     app.router.add_post("/api/devai", handle_devai)
-    app.router.add_post("/api/ai", handle_ai_proxy)
     runner = aiohttp_web.AppRunner(app)
     await runner.setup()
     site = aiohttp_web.TCPSite(runner, "0.0.0.0", 8080)
     await site.start()
-    logger.info("HTTP API on port 8080: /api/ping, /api/users, /api/command, /api/devai, /api/ai")
+    logger.info("HTTP API on port 8080: /health, /api/ping, /api/users, /api/command, /api/devai")
 
 dp = Dispatcher()
 
