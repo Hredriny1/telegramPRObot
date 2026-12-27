@@ -2,9 +2,9 @@ const fs = require('fs');
 const path = require('path');
 
 const keys = [
-  'GROQ_API_KEY', 'GROQ_API_KEY2', 'APP_TOKEN', 'BOT_API_URL',
+  'GROQ_API_KEY', 'GROQ_API_KEY2', 'OPENROUTER_API_KEY', 'APP_TOKEN', 'BOT_API_URL',
   'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'SUPABASE_ANON_KEY', 'TLS_KEY',
-  'ENCRYPTION_KEY', 'GROQ_MODEL'
+  'ENCRYPTION_KEY', 'GROQ_MODEL', 'OPENROUTER_MODEL'
 ];
 
 const out = {};

@@ -24,12 +24,14 @@ for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
 
 const E = process.env, running = new Map();
 const GROQ_URL = 'https://api.groq.com/openai/v1';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
+const OPENROUTER_MODEL = 'openai/gpt-oss-120b';
 
-async function groqStream(ctl, key, messages, onChunk) {
-  const res = await fetch(GROQ_URL + '/chat/completions', {
+async function sseStream(ctl, url, headers, body, onChunk) {
+  const res = await fetch(url + '/chat/completions', {
     method: 'POST', signal: ctl.signal,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: E.GROQ_MODEL || 'openai/gpt-oss-120b', messages, stream: true, max_tokens: 4096 })
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ ...body, stream: true })
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
   let buf = '', full = ''; const dec = new TextDecoder();
@@ -46,12 +48,24 @@ async function groqStream(ctl, key, messages, onChunk) {
   return full;
 }
 
+async function groqStream(ctl, key, messages, onChunk) {
+  return sseStream(ctl, GROQ_URL, { Authorization: `Bearer ${key}` },
+    { model: E.GROQ_MODEL || 'openai/gpt-oss-120b', messages, max_tokens: 4096 }, onChunk);
+}
+
+async function openRouterStream(ctl, key, messages, onChunk) {
+  return sseStream(ctl, OPENROUTER_URL,
+    { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://telegramprobot-production.up.railway.app', 'X-Title': 'TelegramPRO' },
+    { model: E.OPENROUTER_MODEL || OPENROUTER_MODEL, messages, max_tokens: 4096 }, onChunk);
+}
+
 ipcMain.handle('ask', async (ev, id, messages) => {
   const ctl = new AbortController(); running.set(id, ctl);
   const errors = [];
   try {
     const chain = [E.GROQ_API_KEY, E.GROQ_API_KEY2].filter(Boolean);
-    if (!chain.length) return { error: 'В сборку не вшит GROQ_API_KEY. Добавь секрет в GitHub и пересобери приложение.' };
+    const orKey = E.OPENROUTER_API_KEY;
+    if (!chain.length && !orKey) return { error: 'В сборку не вшит GROQ_API_KEY. Добавь секрет в GitHub и пересобери приложение.' };
     for (const key of chain) {
       let got = false;
       const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
@@ -64,6 +78,18 @@ ipcMain.handle('ask', async (ev, id, messages) => {
         if (got || ctl.signal.aborted) break;
       } finally { clearTimeout(timer); }
     }
+    if (orKey) {
+      let got = false;
+      const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
+      try {
+        await openRouterStream(ctl, orKey, messages, t => { got = true; clearTimeout(timer); ev.sender.send('chunk', id, t); });
+        return { via: 'OpenRouter' };
+      } catch (e) {
+        if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { via: 'OpenRouter' };
+        errors.push(`OpenRouter: ${e.message}`);
+      } finally { clearTimeout(timer); }
+    }
+    if (!errors.length) errors.push('Groq: нет доступных ключей');
     return { error: errors.join('\n') };
   } finally { running.delete(id); }
 });
@@ -83,16 +109,27 @@ ipcMain.handle('dev', async (ev, id, command) => {
     } catch (e) {
       if (ctl.signal.aborted) return { error: 'Ожидание остановлено. Команда могла уже дойти до бота.' };
     }
-    const key = E.GROQ_API_KEY2 || E.GROQ_API_KEY;
-    if (!key) return { error: 'Dev AI: в сборку не вшит GROQ_API_KEY2. Добавь секрет в GitHub и пересобери приложение.' };
     const sys = 'Ты — Dev AI внутри десктоп-приложения TelegramPRO. Помогаешь управлять Telegram-ботом: подсказываешь команды (list user_start, list bans и т.п.), диагностируешь ошибки, отвечаешь на вопросы. Пиши кратко и по делу на русском.';
+    const msgs = [
+      { role: 'system', content: sys },
+      { role: 'user', content: command }
+    ];
     const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
     try {
-      const text = await groqStream(ctl, key, [
-        { role: 'system', content: sys },
-        { role: 'user', content: command }
-      ]);
-      return { text };
+      const devKey = E.GROQ_API_KEY2 || E.GROQ_API_KEY;
+      if (devKey) {
+        try {
+          const text = await groqStream(ctl, devKey, msgs);
+          return { text };
+        } catch (e) {
+          if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { error: 'Ожидание остановлено.' };
+        }
+      }
+      if (E.OPENROUTER_API_KEY) {
+        const text = await openRouterStream(ctl, E.OPENROUTER_API_KEY, msgs);
+        return { text };
+      }
+      return { error: 'Dev AI: нет доступных AI-ключей в сборке (GROQ_API_KEY2 / OPENROUTER_API_KEY).' };
     } finally { clearTimeout(timer); }
   } catch (e) {
     if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { error: 'Ожидание остановлено.' };
