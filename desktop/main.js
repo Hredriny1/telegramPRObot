@@ -2,20 +2,25 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
 
 // Как в старом приложении: сетевые запросы через node https (надёжнее в РФ-сетях, чем undici/fetch)
-function httpsPost(hostname, endpoint, body, headers = {}, timeoutMs = 60000) {
+function httpsRequest(hostname, endpoint, body, headers = {}, timeoutMs = 60000, method = 'POST') {
   return new Promise((resolve, reject) => {
-    const data = JSON.stringify(body);
-    const req = require('https').request({
-      hostname, port: 443, path: endpoint, method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), ...headers }
-    }, res => {
+    const data = body == null ? null : JSON.stringify(body);
+    const opts = {
+      hostname, port: 443, path: endpoint, method,
+      headers: { ...headers }
+    };
+    if (data != null) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.headers['Content-Length'] = Buffer.byteLength(data);
+    }
+    const req = require('https').request(opts, res => {
       let raw = '';
       res.on('data', c => { raw += c; });
       res.on('end', () => resolve({ status: res.statusCode, text: raw }));
     });
     req.on('error', reject);
     req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('timeout')); });
-    req.write(data);
+    if (data != null) req.write(data);
     req.end();
   });
 }
@@ -39,8 +44,7 @@ const BOT_HOST = 'telegramprobot-production.up.railway.app';
 const botHost = () => (E.BOT_API_URL || `https://${BOT_HOST}`).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 function botRequest(endpoint, body) {
-  const host = botHost();
-  return httpsPost(host, endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 45000);
+  return httpsRequest(botHost(), endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 45000);
 }
 
 // Обычный AI: как в старом приложении — через сервер бота, без прямых запросов к Groq
@@ -92,11 +96,12 @@ ipcMain.handle('table', async (_e, table) => {
   if (!['user_start', 'bans'].includes(table)) return { error: 'Неизвестная таблица' };
   if (!E.SUPABASE_URL || !E.SUPABASE_SERVICE_KEY) return { error: 'Supabase не вшит в сборку (нет секретов SUPABASE_URL / SUPABASE_SERVICE_KEY).' };
   try {
-    const res = await httpsPost((E.SUPABASE_URL || '').replace(/^https?:\/\//, ''), `/rest/v1/${table}?select=*&limit=50`, {}, {
+    const host = (E.SUPABASE_URL || '').replace(/^https?:\/\//, '');
+    const res = await httpsRequest(host, `/rest/v1/${table}?select=*&limit=50`, null, {
       apikey: E.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${E.SUPABASE_SERVICE_KEY}`
-    }, 30000);
-    // GET через POST-хелпер не выйдет — используем отдельный GET ниже
-    return { error: 'Обновите приложение' };
+    }, 30000, 'GET');
+    const data = JSON.parse(res.text);
+    return res.ok ? { rows: data } : { error: data.message || `HTTP ${res.status}` };
   } catch (e) { return { error: e.message }; }
 });
 
