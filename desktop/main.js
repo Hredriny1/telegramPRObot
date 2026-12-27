@@ -25,7 +25,7 @@ for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
 const E = process.env, running = new Map();
 const GROQ_URL = 'https://api.groq.com/openai/v1';
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1';
-const OPENROUTER_MODEL = 'openai/gpt-oss-120b';
+const BOT_URL = () => E.BOT_API_URL || 'https://telegramprobot-production.up.railway.app';
 
 async function sseStream(ctl, url, headers, body, onChunk) {
   const res = await fetch(url + '/chat/completions', {
@@ -56,7 +56,32 @@ async function groqStream(ctl, key, messages, onChunk) {
 async function openRouterStream(ctl, key, messages, onChunk) {
   return sseStream(ctl, OPENROUTER_URL,
     { Authorization: `Bearer ${key}`, 'HTTP-Referer': 'https://telegramprobot-production.up.railway.app', 'X-Title': 'TelegramPRO' },
-    { model: E.OPENROUTER_MODEL || OPENROUTER_MODEL, messages, max_tokens: 4096 }, onChunk);
+    { model: E.OPENROUTER_MODEL || 'openai/gpt-oss-120b', messages, max_tokens: 4096 }, onChunk);
+}
+
+// AI через сервер бота (Railway вне РФ): OpenAI-совместимый SSE-прокси /api/ai
+async function botProxyStream(messages, onChunk) {
+  const res = await fetch(BOT_URL() + '/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-App-Token': E.APP_TOKEN || '' },
+    body: JSON.stringify({ messages })
+  });
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error(`HTTP ${res.status}: ${t.slice(0, 200)}`);
+  }
+  let buf = '', full = ''; const dec = new TextDecoder();
+  for await (const part of res.body) {
+    buf += dec.decode(part, { stream: true });
+    const lines = buf.split('\n'); buf = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
+      const t = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content;
+      if (t) { full += t; onChunk?.(t); }
+    }
+  }
+  if (!full) throw new Error('пустой ответ от сервера бота');
+  return full;
 }
 
 ipcMain.handle('ask', async (ev, id, messages) => {
@@ -64,8 +89,6 @@ ipcMain.handle('ask', async (ev, id, messages) => {
   const errors = [];
   try {
     const chain = [E.GROQ_API_KEY, E.GROQ_API_KEY2].filter(Boolean);
-    const orKey = E.OPENROUTER_API_KEY;
-    if (!chain.length && !orKey) return { error: 'В сборку не вшит GROQ_API_KEY. Добавь секрет в GitHub и пересобери приложение.' };
     for (const key of chain) {
       let got = false;
       const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
@@ -78,18 +101,26 @@ ipcMain.handle('ask', async (ev, id, messages) => {
         if (got || ctl.signal.aborted) break;
       } finally { clearTimeout(timer); }
     }
-    if (orKey) {
+    if (E.OPENROUTER_API_KEY) {
       let got = false;
       const timer = setTimeout(() => ctl.signal.aborted || ctl.abort('timeout'), 60000);
       try {
-        await openRouterStream(ctl, orKey, messages, t => { got = true; clearTimeout(timer); ev.sender.send('chunk', id, t); });
+        await openRouterStream(ctl, E.OPENROUTER_API_KEY, messages, t => { got = true; clearTimeout(timer); ev.sender.send('chunk', id, t); });
         return { via: 'OpenRouter' };
       } catch (e) {
         if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { via: 'OpenRouter' };
         errors.push(`OpenRouter: ${e.message}`);
       } finally { clearTimeout(timer); }
     }
-    if (!errors.length) errors.push('Groq: нет доступных ключей');
+    // Финальный путь: через сервер бота (Railway) — работает из РФ
+    try {
+      await botProxyStream(messages, t => ev.sender.send('chunk', id, t));
+      return { via: 'Bot proxy' };
+    } catch (e) {
+      if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { via: 'Bot proxy' };
+      errors.push(`Bot proxy: ${e.message}`);
+    }
+    if (!errors.length) errors.push('нет доступных AI-путей');
     return { error: errors.join('\n') };
   } finally { running.delete(id); }
 });
@@ -99,7 +130,7 @@ ipcMain.handle('dev', async (ev, id, command) => {
   const ctl = new AbortController(); running.set(id, ctl);
   try {
     try {
-      const res = await fetch(`${E.BOT_API_URL || 'https://telegramprobot-production.up.railway.app'}/api/command`, {
+      const res = await fetch(`${BOT_URL()}/api/command`, {
         method: 'POST', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(45000)]),
         headers: { 'Content-Type': 'application/json', 'X-App-Token': E.APP_TOKEN || '' },
         body: JSON.stringify({ command })
@@ -129,7 +160,8 @@ ipcMain.handle('dev', async (ev, id, command) => {
         const text = await openRouterStream(ctl, E.OPENROUTER_API_KEY, msgs);
         return { text };
       }
-      return { error: 'Dev AI: нет доступных AI-ключей в сборке (GROQ_API_KEY2 / OPENROUTER_API_KEY).' };
+      const text = await botProxyStream(msgs);
+      return { text };
     } finally { clearTimeout(timer); }
   } catch (e) {
     if (ctl.signal.aborted && ctl.signal.reason !== 'timeout') return { error: 'Ожидание остановлено.' };
