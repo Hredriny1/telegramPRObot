@@ -29,8 +29,7 @@ jobs:
           }
           $hosts = @(
             'telegramprobot-production.up.railway.app',
-            'api.groq.com',
-            'integrate.api.nvidia.com'
+            'api.groq.com'
           )
           foreach ($h in $hosts) {
             $code = & curl.exe -sS -o NUL -w '%{http_code}' --max-time 25 "https://$h/"
@@ -75,7 +74,6 @@ jobs:
         working-directory: desktop
         shell: pwsh
         env:
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY || vars.NVIDIA_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY || vars.GROQ_API_KEY }}
           GROQ_API_KEY2: ${{ secrets.GROQ_API_KEY2 || vars.GROQ_API_KEY2 }}
           APP_TOKEN: ${{ secrets.APP_TOKEN || vars.APP_TOKEN }}
@@ -85,22 +83,21 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
           TLS_KEY: ${{ secrets.TLS_KEY || vars.TLS_KEY }}
           ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY || vars.ENCRYPTION_KEY }}
-          NVIDIA_MODEL: ${{ secrets.NVIDIA_MODEL || vars.NVIDIA_MODEL }}
           GROQ_MODEL: ${{ secrets.GROQ_MODEL || vars.GROQ_MODEL }}
         run: |
           $ErrorActionPreference = 'Stop'
           $names = @(
-            'NVIDIA_API_KEY','GROQ_API_KEY','GROQ_API_KEY2','APP_TOKEN','BOT_API_URL',
+            'GROQ_API_KEY','GROQ_API_KEY2','APP_TOKEN','BOT_API_URL',
             'SUPABASE_URL','SUPABASE_SERVICE_KEY','SUPABASE_ANON_KEY','TLS_KEY',
-            'ENCRYPTION_KEY','NVIDIA_MODEL','GROQ_MODEL'
+            'ENCRYPTION_KEY','GROQ_MODEL'
           )
           foreach ($n in $names) {
             $v = [Environment]::GetEnvironmentVariable($n)
             if ([string]::IsNullOrEmpty($v)) { Write-Host "$n = EMPTY" }
             else { Write-Host "$n = set len=$($v.Length)" }
           }
-          if ([string]::IsNullOrEmpty($env:NVIDIA_API_KEY) -and [string]::IsNullOrEmpty($env:GROQ_API_KEY)) {
-            throw ('Net klyuchey AI. Dobav secret NVIDIA_API_KEY ili GROQ_API_KEY: GitHub -> repo -> Settings -> Secrets and variables -> Actions -> New repository secret. Rukami v koda kluchi ne kladem, repo publichnyy.')
+          if ([string]::IsNullOrEmpty($env:GROQ_API_KEY) -and [string]::IsNullOrEmpty($env:GROQ_API_KEY2)) {
+            throw 'Net GROQ_API_KEY / GROQ_API_KEY2 v GitHub Secrets. Settings -> Secrets and variables -> Actions -> New repository secret, potom zapusti sborku zanovo.'
           }
           node scripts/bake-env.js
           if (-not (Test-Path baked-env.js)) { throw 'baked-env.js was not created' }

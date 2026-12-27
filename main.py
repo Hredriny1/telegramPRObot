@@ -25,10 +25,17 @@ APP_TOKEN = os.getenv("APP_TOKEN", "").strip()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "").strip()
 
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+
 supabase: Client | None = None
 if SUPABASE_URL and SUPABASE_KEY:
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    logger.info("Supabase client initialized")
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        logger.info("Supabase client initialized")
+    except Exception as e:
+        logger.error("Supabase init failed: %s — bot boots without DB; check SUPABASE_URL / SUPABASE_SERVICE_KEY", e)
+        supabase = None
 else:
     logger.warning("Supabase credentials not set")
 
@@ -45,6 +52,33 @@ except Exception:
 logger.info("● Telegram Bot")
 logger.info("  Owner: %s", OWNER_ID)
 logger.info("  DB: Supabase")
+
+async def ask_groq(text: str, system: str) -> str | None:
+    if not GROQ_API_KEY:
+        return None
+    try:
+        async with aiohttp.ClientSession() as s:
+            async with s.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
+                json={
+                    "model": GROQ_MODEL,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": text},
+                    ],
+                    "max_tokens": 2048,
+                },
+                timeout=aiohttp.ClientTimeout(total=45),
+            ) as r:
+                if r.status != 200:
+                    logger.error("Groq HTTP %s: %s", r.status, (await r.text())[:200])
+                    return None
+                data = await r.json()
+                return (data.get("choices") or [{}])[0].get("message", {}).get("content")
+    except Exception as e:
+        logger.error("Groq error: %s", e)
+        return None
 
 async def insert_supabase(table: str, data: dict) -> bool:
     if not supabase:
@@ -99,8 +133,9 @@ async def handle_command(request):
 
         if cmd.startswith("ai "):
             text = cmd[3:].strip()
-            # Simple response for now; real Groq can be added later
-            reply = f"Привет! Ты написал: {text}"
+            reply = await ask_groq(text, "Ты — AI-ассистент внутри Telegram-бота TelegramPRO. Отвечай кратко и по делу на русском.")
+            if not reply:
+                reply = "AI недоступен: добавь GROQ_API_KEY в переменные Railway и перезапусти бота."
             return aiohttp_web.json_response({"text": reply, "result": reply})
 
         return aiohttp_web.json_response({"text": f"Команда принята: {cmd}", "result": f"Команда принята: {cmd}"})
@@ -116,8 +151,9 @@ async def handle_devai(request):
         msg = data.get("message", "").strip()
         if not msg:
             return aiohttp_web.json_response({"error": "No message"})
-        # Dev AI answers questions and can suggest commands
-        reply = f"Dev AI: получено «{msg}». Я могу выполнять команды бота (бан, список и т.д.) и отвечать на вопросы."
+        reply = await ask_groq(msg, "Ты — Dev AI внутри приложения TelegramPRO. Помогаешь управлять Telegram-ботом: подсказываешь команды (list user_start, list bans и т.п.), диагностируешь ошибки, отвечаешь на вопросы. Пиши кратко и по делу на русском.")
+        if not reply:
+            reply = "Dev AI недоступен: добавь GROQ_API_KEY в переменные Railway и перезапусти бота."
         return aiohttp_web.json_response({"text": reply, "result": reply})
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)})
