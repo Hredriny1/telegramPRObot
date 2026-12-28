@@ -49,6 +49,8 @@ COMMAND: <команда без точки>
 Команды: ping, ban ID [time] [reason], unban ID, banlist, checkban ID, idlist, ai вопрос, data, tex on/off, help.
 Если команда не нужна — просто ответь текстом, без строки COMMAND."""
 
+AI_SYSTEM_PROMPT = "Ты — AI-ассистент внутри Telegram-бота TelegramPRO. Помнишь предыдущие сообщения этой беседы и учитывай их. Отвечай кратко и по делу на русском."
+
 supabase: Client | None = None
 if SUPABASE_URL and SUPABASE_KEY:
     try:
@@ -112,7 +114,7 @@ async def dev_history(session_id: str) -> list:
         rows = res.data or []
         return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
     except Exception as e:
-        logger.error("Dev AI history read: %s", e)
+        logger.error("AI history read: %s", e)
         return []
 
 async def dev_save_history(session_id: str, user_msg: str, assistant_msg: str):
@@ -124,7 +126,7 @@ async def dev_save_history(session_id: str, user_msg: str, assistant_msg: str):
             {"session_id": session_id, "role": "assistant", "content": assistant_msg},
         ]).execute()
     except Exception as e:
-        logger.error("Dev AI history save: %s", e)
+        logger.error("AI history save: %s", e)
 
 async def insert_supabase(table: str, data: dict) -> bool:
     if not supabase:
@@ -183,12 +185,18 @@ async def handle_command(request):
 
         if cmd.startswith("ai "):
             text = cmd[3:].strip()
-            reply = await ai_chat([
-                {"role": "system", "content": "Ты — AI-ассистент внутри Telegram-бота TelegramPRO. Отвечай кратко и по делу на русском."},
+            # Обычный AI тоже с памятью: история беседы в session_id "chat"
+            history = await dev_history("chat")
+            messages = [
+                {"role": "system", "content": AI_SYSTEM_PROMPT},
+                *history,
                 {"role": "user", "content": text},
-            ])
+            ]
+            reply = await ai_chat(messages)
             if not reply:
                 reply = "AI недоступен: проверь GROQ_API_KEY / OPENROUTER_API_KEY в переменных Railway."
+            else:
+                await dev_save_history("chat", text, reply)
             return aiohttp_web.json_response({"text": reply, "result": reply})
 
         return aiohttp_web.json_response({"text": f"Команда принята: {cmd}", "result": f"Команда принята: {cmd}"})
