@@ -267,6 +267,51 @@ body.landing #dev-home{display:block}body.landing #scroll,body.landing footer{di
 @media(prefers-reduced-motion:reduce){.demo-line{opacity:1}}
 .toast{position:fixed;left:50%;top:56px;z-index:60;max-width:90vw;transform:translateX(-50%);padding:9px 15px;font-size:13px;background:var(--raised);border:1px solid var(--raised-line);border-radius:10px;box-shadow:0 8px 26px #0006;animation:fade .18s}
 @media(max-height:560px){.home-intro h1{margin:18px 0 20px;font-size:30px;line-height:38px}.suggestions{margin-top:18px}}
+/* ---------- Консоль Dev: чёрное окно вместо чата ---------- */
+#term-bar,#term-status,#slash{display:none}
+body.dev:not(.landing) #term-bar{display:flex}
+body.dev #term-bar,body.dev #scroll,body.dev footer{width:calc(100% - 40px);max-width:1040px;margin:0 auto;background:#0b0b0c;border:1px solid #2a2a2b;color:#d8d8d3}
+#term-bar{position:relative;align-items:center;height:36px;flex:none;margin-top:16px!important;padding:0 14px;border-bottom-color:#1c1c1d!important;border-radius:12px 12px 0 0;font:12px Consolas,"Cascadia Mono",monospace;color:#8b8b86!important}
+#term-bar .demo-dots{margin:0}
+#term-title{position:absolute;left:90px;right:90px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#term-bar em{margin-left:auto;font-style:normal;color:#d97757}
+body.dev #scroll{flex:1;overflow:auto;padding:14px 18px 8px;border-top:0;border-bottom:0;cursor:text}
+body.dev #log{max-width:none;font:13px/1.7 Consolas,"Cascadia Mono",monospace}
+body.dev #log *{-webkit-user-select:text;user-select:text}
+body.dev footer{position:relative;margin-bottom:18px;padding:0;border-top:0;border-radius:0 0 12px 12px}
+body.dev #box{flex-direction:row;align-items:flex-start;gap:9px;padding:10px 14px 8px 18px;background:none;border:0;border-top:1px solid #1c1c1d;border-radius:0;box-shadow:none}
+body.dev #box::before{content:"❯";font:700 13px/24px Consolas,"Segoe UI Symbol",monospace;color:#d97757}
+body.dev textarea{min-height:24px;padding:0;font:13px/24px Consolas,"Cascadia Mono",monospace;color:#f1f1ee;caret-color:#d97757}
+body.dev textarea::placeholder{color:#5f5f5b}
+body.dev .box-row{margin:0}body.dev .box-row .grow,body.dev #tools,body.dev #model,body.dev #mic,body.dev #voice,body.dev #dev-chips,body.dev #note{display:none!important}
+body.dev #send{width:24px;height:24px;border-radius:6px}body.dev #send svg{width:14px;height:14px}
+body.dev #send.stop{background:#2c2c2d;color:#ececea!important}
+body.dev #term-status{display:flex;justify-content:space-between;gap:12px;padding:0 16px 9px 18px;font:11.5px Consolas,"Cascadia Mono",monospace;color:#5f5f5b;white-space:nowrap;overflow:hidden}
+#term-status b{font-weight:400;color:#6fcf8e}
+.t-head{display:grid;gap:1px;width:fit-content;max-width:100%;margin-bottom:14px;padding:9px 14px 10px;border:1px solid #d9775780;border-radius:7px}
+.t-head b{display:flex;align-items:center;gap:8px;color:#fff}.t-head b::before{content:"";width:8px;height:8px;border-radius:2px;background:#d97757}
+.t-head span{color:#b9b9b4}.t-head small{font-size:12px;color:#6f6f6a}
+.t-in{display:flex;gap:9px;margin-top:10px;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+.t-in i{font:700 13px/22px Consolas,"Segoe UI Symbol",monospace;font-style:normal;color:#d97757}
+.t-out{position:relative;margin:1px 0 4px;padding:0 30px 0 22px;color:#c9c9c4;overflow-wrap:anywhere}
+.t-out::before{content:"└";position:absolute;left:2px;top:0;color:#4d4d4a}
+.t-out.err{color:#f08a88}.t-out.err::before{color:#b5494a}
+.t-out p{white-space:pre-wrap;margin-bottom:6px}.t-out p:last-of-type{margin-bottom:0}.t-out ul,.t-out ol{padding-left:22px;margin-bottom:6px}.t-out h4{margin:6px 0 2px;font-size:13px;color:#fff}
+.t-out code{color:#e5a88f}.t-out pre{overflow:auto;margin:6px 0;padding:8px 12px;font:inherit;white-space:pre;background:#141415;border:1px solid #232324;border-radius:6px}
+.t-out .md-quote{border-color:#4d4d4a;color:#a9a9a4}
+.t-out .thinking{height:22px;font-size:13px;color:#8b8b86}
+.t-copy{position:absolute;right:0;top:0;padding:4px;color:#6f6f6a;opacity:0;border-radius:5px}.t-copy svg{width:14px;height:14px}.t-out:hover .t-copy,.t-copy:focus-visible{opacity:1}.t-copy:hover{background:#232324;color:#ececea}
+.t-run{display:flex;align-items:center;gap:9px;color:#e5a88f}.t-run small{font-size:12px;color:#5f5f5b}
+.t-run i{width:11px;height:11px;border:2px solid #d9775755;border-top-color:#d97757;border-radius:50%;animation:t-spin .8s linear infinite}
+@keyframes t-spin{to{transform:rotate(360deg)}}
+.t-help{display:grid;margin-top:8px}.t-dim{margin-bottom:4px;color:#7d7d78}
+.t-cmd,#slash button{display:flex;gap:14px;width:100%;padding:1px 8px;margin-left:-8px;font:inherit;text-align:left;color:#8b8b86;border-radius:5px}
+.t-cmd b,#slash b{flex:none;width:76px;font-weight:400;color:#e5a88f}
+.t-cmd span,#slash span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t-cmd:hover,#slash button:hover,#slash .on{background:#1c1c1d;color:#ececea}
+body.dev #slash{display:block;position:absolute;left:10px;right:10px;bottom:100%;z-index:5;max-height:230px;overflow:auto;margin-bottom:-1px;padding:6px 16px;font:13px/1.9 Consolas,"Cascadia Mono",monospace;background:#111112;border:1px solid #2a2a2b;border-radius:9px;box-shadow:0 -10px 28px #000a}
+@media(max-width:980px){#term-status span:first-child{display:none}#term-status{justify-content:flex-end!important}}
+@media(max-width:700px){body.dev #term-bar,body.dev #scroll,body.dev footer{width:calc(100% - 16px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
 <body>
@@ -281,19 +326,22 @@ body.landing #dev-home{display:block}body.landing #scroll,body.landing footer{di
 </aside>
 <main>
 <header><button id="hide" aria-label="Показать панель"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM8 9v6"/></svg></button><b id="title"></b><button id="more" aria-label="Меню чата" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="stroke-width:2.600"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button><button id="ghost" class="only-chat" aria-label="Временный чат" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20v-9a7 7 0 0 1 14 0v9l-2.300-2-2.400 2-2.300-2-2.300 2-2.400-2zM9.500 10.500v1M14.500 10.500v1"/></svg></button></header>
+<div id="term-bar"><div class="demo-dots"><i></i><i></i><i></i></div><span id="term-title"></span><em>Dev 1.1</em></div>
 <div id="scroll"><div id="log"></div></div>
 <section id="dev-home"><div class="dev-in">
 <div class="demo"><svg viewBox="0 0 672 376" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="90" cy="60" r="150"/><circle cx="330" cy="-40" r="170"/><circle cx="600" cy="110" r="160"/><circle cx="200" cy="400" r="170"/><circle cx="520" cy="420" r="190"/><circle cx="-20" cy="300" r="130"/></svg>
 <div class="demo-win"><div class="demo-dots"><i></i><i></i><i></i></div><div class="demo-tabs"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.500 15.500H4.500l1.600-2.300A7 7 0 1 1 15.600 15M10.500 18.500a6 6 0 0 0 4 1.500h6l-1.400-2.100a5.500 5.500 0 0 0-.1-7.400"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h1M9 7h11M4 12h1M9 12h11M4 17h1M9 17h11"/></svg><b><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12"/></svg>Dev</b></div><div id="demo-lines"></div></div>
 <button id="demo-pause" aria-label="Остановить анимацию"></button></div>
 <h2>Управляйте ботом обычными словами</h2>
-<p class="dev-lead">Dev 1.1 — Dev AI для управления ботом TelegramPRO. Напишите задачу — он выполнит команду бота и вернёт результат прямо в сессию. Сессии сохраняются в «Недавних».</p>
-<button id="dev-start">Начать сессию</button>
+<p class="dev-lead">Dev 1.1 — Dev AI для управления ботом TelegramPRO. Напишите задачу — он выполнит команду бота и вернёт результат прямо в консоль. Сессии сохраняются в «Недавних».</p>
+<button id="dev-start">Открыть консоль</button>
 <div class="dev-cols"><div class="dev-card"><h3>Что выполняет Dev</h3><div id="dev-does"></div></div><div class="dev-card"><h3>Команды</h3><div id="dev-commands"></div><p>Нажмите на команду — она подставится в новую сессию.</p></div></div>
 </div></section>
 <footer>
+<div id="slash" hidden></div>
 <div id="box"><textarea id="input" rows="1" aria-label="Сообщение" spellcheck="false"></textarea>
 <div class="box-row"><button id="tools" class="round" aria-label="Подсказки"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button><span class="grow"></span><button id="model" aria-label="Выбор модели и мощности" aria-expanded="false"></button><button id="mic" class="round" aria-label="Голосовой ввод" title="Голосовой ввод"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.500A2.500 2.500 0 0 0 9.500 6v5a2.500 2.500 0 0 0 5 0V6A2.500 2.500 0 0 0 12 3.500zM6.500 11a5.500 5.500 0 0 0 11 0M12 16.500V20M9 20h6"/></svg></button><button id="voice" class="round" aria-label="Голосовой режим" title="Голосовой режим"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/></svg></button><button id="send" class="round" aria-label="Отправить сообщение"></button></div></div>
+<div id="term-status"><span>Enter — выполнить · / — команды · Shift+Enter — новая строка</span><span><b>●</b> TelegramPRO · Dev 1.1</span></div>
 <div id="note">TelegramPRO — это ИИ и может ошибаться.</div>
 <div class="suggestions only-chat"><button data-prompt="Помоги написать текст: "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 19 1-4L16.500 4.500l3 3L9 18zM14.500 6.500l3 3"/></svg>Текст</button><button data-prompt="Объясни простыми словами: "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5 2.500 9.500 12 14l9.500-4.500zM6.500 11.500V16c1.500 1.300 3.300 2 5.500 2s4-.7 5.500-2v-4.500M21.500 9.500v5"/></svg>Обучение</button><button data-prompt="Помоги с кодом: "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12"/></svg>Код</button><button data-prompt="Помоги с личными делами: "><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 10h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 11h1.500a2.500 2.500 0 0 1 0 5H17M8 4v3M11.500 4v3M15 4v3"/></svg>Личные дела</button><button data-prompt="Предложи, чем ты можешь быть мне полезен сегодня."><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.500 10.900c.6.5.9 1.100.9 1.800h5.200c0-.7.3-1.300.9-1.800A6 6 0 0 0 12 3.500z"/></svg>Выбор AI</button></div>
 <div id="dev-chips" class="suggestions only-dev"></div>
