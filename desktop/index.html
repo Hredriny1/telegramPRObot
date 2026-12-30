@@ -140,24 +140,25 @@ body:not(.empty) .suggestions{display:none}
 .menu-title{padding:3px 9px 5px;font-size:12.5px;font-weight:600;color:var(--muted)}
 
 /* ---------- Модель и мощность ---------- */
-#model-menu{width:348px;padding:8px}
-.model-row{display:flex;align-items:flex-start;gap:11px;width:100%;margin-bottom:4px;padding:10px 10px 11px;text-align:left;color:var(--text);border-radius:11px;box-shadow:inset 0 0 0 1px transparent}
-.model-row:hover{background:var(--raised-hover)}
-.model-row.on{background:#8080801c;box-shadow:inset 0 0 0 1px var(--raised-line)}
-.model-ico{display:grid;place-items:center;flex:none;width:32px;height:32px;margin-top:1px;border-radius:9px;background:#80808026;color:var(--soft)}
+#model-menu{width:286px;padding:6px}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:#00000038;border-radius:11px;box-shadow:inset 0 0 0 1px var(--raised-line)}
+.model-row{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;text-align:left;color:var(--soft);border-radius:8px;transition:background .15s,color .15s}
+.model-row:hover{color:var(--text);background:#80808014}
+.model-row.on{color:var(--text);background:var(--raised-hover);box-shadow:0 1px 3px #0005,inset 0 0 0 1px var(--raised-line)}
+.model-ico{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:7px;background:#80808024;color:var(--soft);transition:background .15s,color .15s}
+.model-ico svg{width:15px;height:15px}
 .model-row.on .model-ico{background:var(--accent);color:#fff}
-.pick{flex:1;min-width:0;font-size:13.5px;line-height:1.35;white-space:normal}.pick b{font-weight:600}.pick em{margin-left:7px;padding:1px 6px;font:11px var(--sans);color:var(--muted);border:1px solid var(--raised-line);border-radius:6px}
-.pick small{display:block;margin-top:3px;font-size:12px;line-height:1.45;color:var(--muted)}
-.model-row>svg{margin-top:7px;color:var(--blue);stroke-width:1.9;opacity:0}.model-row.on>svg{opacity:1}
-#effort{padding:8px 10px 6px}
+.pick{flex:1;min-width:0;line-height:1.25;white-space:nowrap}.pick b{display:block;font-size:13px;font-weight:600}.pick em{display:block;font:11px var(--sans);color:var(--muted)}
+.model-note{margin:0;padding:7px 8px 3px;font-size:11.5px;line-height:1.45;color:var(--muted)}
+#effort{padding:3px 8px 4px}
 .lock-zone{position:absolute;top:1px;bottom:1px;right:1px;left:var(--lock,100%);border-radius:0 15px 15px 0;background:repeating-linear-gradient(135deg,transparent 0 5px,#8080802e 5px 10px);pointer-events:none}
 .levels button{display:flex;align-items:center;gap:3px}.levels svg{display:none;width:11px;height:11px;stroke-width:2}.levels .locked svg{display:block}.levels .locked{opacity:.75}
-#plan-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:7px 9px;font-size:12px;color:var(--soft);background:#80808018;border-radius:8px}
+#plan-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding:5px 8px;font-size:12px;color:var(--soft);background:#80808018;border-radius:8px}
 #plan-line .link{font-size:12px;white-space:nowrap}
-.effort-head{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;color:var(--muted)}
-#effort-name{font-size:15px;font-weight:600;color:var(--text);transition:color .25s}
+.effort-head{display:flex;align-items:baseline;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+#effort-name{font-size:13.5px;font-weight:600;color:var(--text);transition:color .25s}
 .max #effort-name{color:var(--accent)}
-.range{--x:50%;position:relative;height:30px;margin:11px 0 8px;border-radius:15px;background:#0000004d;box-shadow:inset 0 0 0 1px var(--raised-line);transition:box-shadow .35s}
+.range{--x:50%;position:relative;height:30px;margin:8px 0 6px;border-radius:15px;background:#0000004d;box-shadow:inset 0 0 0 1px var(--raised-line);transition:box-shadow .35s}
 body.light .range{background:#ece8dc}
 #effort-field{position:absolute;inset:0;width:100%;height:100%;border-radius:15px}
 .stop-dot{position:absolute;top:13px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--muted);opacity:.6}
@@ -172,8 +173,8 @@ body.light .range{background:#ece8dc}
 @keyframes knob-hot{0%,100%{box-shadow:0 0 0 2px #ffd9c5,0 0 12px 3px #f08a60}50%{box-shadow:0 0 0 2px #fff,0 0 22px 8px #f08a60}}
 @keyframes ring{to{transform:scale(2.5);opacity:0}}
 .levels{display:flex;justify-content:space-between}.levels button{padding:1px 5px;font-size:12px;color:var(--muted)}.levels button.on{color:var(--text)}
-#effort-description{min-height:38px;margin-top:6px;font-size:12px;line-height:1.55;color:var(--muted)}
-.menu-caption{padding:4px 10px 5px;font-size:11.5px;line-height:1.5;color:var(--muted)}
+#effort-description{min-height:34px;margin-top:5px;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.menu-caption{padding:3px 8px 4px;font-size:11px;line-height:1.4;color:var(--muted)}
 
 /* ---------- Окна ---------- */
 .overlay{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--shade);animation:fade .14s ease}
@@ -300,9 +301,9 @@ body.landing #dev-home{display:block}body.landing #scroll,body.landing footer{di
 </main>
 
 <div id="model-menu" class="popover" hidden>
-<button class="model-row" data-model="gpt"><span class="model-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.500 15.500H4.500l1.600-2.300A7 7 0 1 1 15.600 15M10.500 18.500a6 6 0 0 0 4 1.500h6l-1.400-2.100a5.500 5.500 0 0 0-.1-7.400"/></svg></span><span class="pick"><b>GPT 6.0</b><em>обычный AI</em><small>Отвечает на вопросы, пишет и правит тексты, объясняет темы, помогает с кодом. Здесь настраивается мощность ответа.</small></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.500L19 7"/></svg></button>
-<button class="model-row" data-model="dev"><span class="model-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12"/></svg></span><span class="pick"><b>Dev 1.1</b><em>управление</em><small>Dev AI для управления ботом: баны, разбаны, списки, статус. Выполняет команду и возвращает результат. Мощность не используется.</small></span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.500L19 7"/></svg></button>
-<div id="effort"><hr style="margin:4px 0 11px"><div class="effort-head"><span>Мощность</span><span id="effort-name"></span></div>
+<div class="models"><button class="model-row" data-model="gpt"><span class="model-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15.500 15.500H4.500l1.600-2.300A7 7 0 1 1 15.600 15M10.500 18.500a6 6 0 0 0 4 1.500h6l-1.400-2.100a5.500 5.500 0 0 0-.1-7.400"/></svg></span><span class="pick"><b>GPT 6.0</b><em>обычный AI</em></span></button><button class="model-row" data-model="dev"><span class="model-ico"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12"/></svg></span><span class="pick"><b>Dev 1.1</b><em>управление</em></span></button></div>
+<p class="model-note only-chat">Вопросы, тексты, код. Мощность настраивается ниже.</p><p class="model-note only-dev">Команды боту: баны, списки, статус. Мощность не используется.</p>
+<div id="effort"><hr style="margin:5px 0 9px"><div class="effort-head"><span>Мощность</span><span id="effort-name"></span></div>
 <div class="range"><canvas id="effort-field" aria-hidden="true"></canvas><i class="lock-zone"></i><i class="stop-dot" style="left:15px"></i><i class="stop-dot" style="left:50%"></i><i class="stop-dot" style="left:calc(100% - 15px)"></i><div id="effort-knob"></div><input id="effort-range" type="range" min="0" max="2" step="0.01" value="1" aria-label="Уровень мощности"></div>
 <div class="levels"><button data-level="0"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg>Ease</button><button data-level="1"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg>Balanced</button><button data-level="2"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg>Max</button></div><p id="effort-description"></p>
 <div id="plan-line"><span id="plan-text"></span><button id="menu-plan" class="link">Изменить план</button></div></div>
