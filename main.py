@@ -772,44 +772,47 @@ async def handle_business_message(message, bot):
         asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
         return
 
+    # Параллельно: удаление команды + отправка ответа
     asyncio.create_task(bot.delete_business_messages(business_connection_id=bc_id, message_ids=[message_id]))
     add_trace_step(request_id, "🗑️ Удалено")
 
     reply_chat_id = OWNER_ID if to_dm else chat_id
 
-    if cmd == ".ai":
-        await cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".me":
-        await cmd_me(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd == ".ping":
-        await cmd_ping(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd == ".ban":
-        await cmd_ban(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".unban":
-        await cmd_unban(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".idlist":
-        await cmd_idlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".checkban":
-        await cmd_checkban(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".banlist":
-        await cmd_banlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".mute":
-        await cmd_mute(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".unmute":
-        await cmd_unmute(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd == ".antimat":
-        await cmd_antimat(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".id":
-        await cmd_id(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd == ".whois":
-        await cmd_whois(message, bot, bc_id, reply_chat_id, to_dm, arg)
-    elif cmd == ".business":
-        await cmd_business(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd == ".data":
-        await cmd_data(message, bot, bc_id, reply_chat_id, to_dm)
-    elif cmd in (".tex", ".maintenance"):
-        await cmd_maintenance(message, bot, bc_id, reply_chat_id, to_dm, arg)
+    async def run_cmd():
+        if cmd == ".ai":
+            await cmd_ai(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".me":
+            await cmd_me(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd == ".ping":
+            await cmd_ping(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd == ".ban":
+            await cmd_ban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".unban":
+            await cmd_unban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".idlist":
+            await cmd_idlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".checkban":
+            await cmd_checkban(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".banlist":
+            await cmd_banlist(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".mute":
+            await cmd_mute(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".unmute":
+            await cmd_unmute(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd == ".antimat":
+            await cmd_antimat(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".id":
+            await cmd_id(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd == ".whois":
+            await cmd_whois(message, bot, bc_id, reply_chat_id, to_dm, arg)
+        elif cmd == ".business":
+            await cmd_business(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd == ".data":
+            await cmd_data(message, bot, bc_id, reply_chat_id, to_dm)
+        elif cmd in (".tex", ".maintenance"):
+            await cmd_maintenance(message, bot, bc_id, reply_chat_id, to_dm, arg)
 
+    asyncio.create_task(run_cmd())
     asyncio.create_task(api_send_trace(request_id, TRACE_BUFFER.get(request_id, [])))
 
 # ============================================================
