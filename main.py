@@ -1219,6 +1219,22 @@ async def start_http_server():
 # ЗАПУСК
 # ============================================================
 
+async def maintenance_watchdog(bot_instance):
+    was_active = False
+    while True:
+        try:
+            active = is_maintenance()
+            if active != was_active:
+                was_active = active
+                status = "🔧 <b>Тех. работы ВКЛючены</b>" if active else "✅ <b>Тех. работы ВЫКЛючены</b>"
+                try:
+                    await bot_instance.send_message(OWNER_ID, status, parse_mode="HTML")
+                except Exception:
+                    pass
+        except Exception as e:
+            logger.error("maintenance_watchdog: %s", e)
+        await asyncio.sleep(30)
+
 async def main():
     global bot
     await start_http_server()
