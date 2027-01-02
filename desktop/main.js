@@ -40,11 +40,28 @@ for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
 }
 
 const E = process.env, running = new Map();
-const BOT_HOST = 'telegramprobot-production.up.railway.app';
-const botHost = () => (E.BOT_API_URL || `https://${BOT_HOST}`).replace(/^https?:\/\//, '').replace(/\/$/, '');
+// Бот живёт на bot-hosting.net. Адреса пробуются по очереди; первый ответивший запоминается.
+// BOT_API_URL из .env идёт первым, старый адрес Railway пропускается.
+const BOT_HOSTS = ['telegrambot.apps.bot-hosting.cloud', 'cqr2dn3w6a.apps.bot-hosting.cloud'];
+const cleanHost = u => String(u || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+const botHosts = () => [...new Set([cleanHost(E.BOT_API_URL), ...BOT_HOSTS].filter(h => h && !/railway\.app$/i.test(h)))];
+let botAlive = null;
 
-function botRequest(endpoint, body) {
-  return httpsRequest(botHost(), endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 45000);
+async function botRequest(endpoint, body) {
+  const hosts = botHosts();
+  if (botAlive && hosts.includes(botAlive)) hosts.unshift(...hosts.splice(hosts.indexOf(botAlive), 1));
+  let lastError = null, lastRes = null;
+  for (const host of hosts) {
+    try {
+      const res = await httpsRequest(host, endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 45000);
+      // 502/503/504 отдаёт прокси хостинга, когда бот не слушает свой порт — пробуем следующий адрес
+      if ([502, 503, 504].includes(res.status)) { lastRes = res; continue; }
+      botAlive = host;
+      return res;
+    } catch (e) { lastError = e; }
+  }
+  if (lastRes) throw new Error(`хостинг ответил HTTP ${lastRes.status}: бот не запущен или не слушает порт SERVER_PORT`);
+  throw lastError || new Error('адрес бота не задан');
 }
 
 // Обычный AI: как в старом приложении — через сервер бота, без прямых запросов к Groq
