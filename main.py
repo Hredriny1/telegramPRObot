@@ -1205,15 +1205,118 @@ async def handle_ai(request):
     except Exception as e:
         return aiohttp_web.json_response({"error": str(e)})
 
+# ---- API для приложения TelegramPRO Desktop ----
+import hmac as _hmac
+
+DEVAI_SESSIONS = {}
+DEVAI_COMMANDS = ("ping", "whois", "ban", "unban", "banlist", "idlist", "checkban", "data", "tex", "maintenance", "help")
+DEVAI_ALIASES = {"list bans": "banlist", "status": "ping", "pause": "tex on", "resume": "tex off"}
+DEVAI_PROMPT = (
+    "Ты Dev AI — помощник владельца Telegram-бота. Отвечай на русском, кратко. "
+    "Если владелец просит действие, ответь РОВНО одной строкой вида COMMAND: <команда> и больше ничего. "
+    "Команды: ping (статус и пинг), banlist (список банов), idlist (пользователи), "
+    "ban <ID> [срок: 10m, 1h, 1d, forever] [причина], unban <ID>, checkban <ID>, whois <IP или домен>, "
+    "data (время), tex (статус тех. работ), tex on [срок] [сообщение] (пауза бота), tex off (снять паузу), help. "
+    "Если не хватает ID или данных — спроси, не выдумывай."
+)
+
+def _app_auth(request):
+    """Проверка X-App-Token. Возвращает ответ с ошибкой или None."""
+    if not APP_TOKEN:
+        return aiohttp_web.json_response({"error": "APP_TOKEN не задан на сервере бота"}, status=503)
+    got = request.headers.get("X-App-Token", "")
+    if not _hmac.compare_digest(got.encode(), APP_TOKEN.encode()):
+        return aiohttp_web.json_response({"error": "Неверный APP_TOKEN"}, status=401)
+    return None
+
+async def handle_api_command(request):
+    bad = _app_auth(request)
+    if bad:
+        return bad
+    try:
+        data = await request.json()
+    except Exception:
+        return aiohttp_web.json_response({"error": "Нужен JSON"}, status=400)
+    cmd = str(data.get("command", "")).strip()
+    if not cmd:
+        return aiohttp_web.json_response({"error": "Пустая команда"}, status=400)
+    b = globals().get("bot")
+    if b is None:
+        return aiohttp_web.json_response({"error": "Бот ещё запускается, повторите через несколько секунд"}, status=503)
+    result = await execute_site_command(cmd, b)
+    return aiohttp_web.json_response({"result": result})
+
+async def handle_api_devai(request):
+    bad = _app_auth(request)
+    if bad:
+        return bad
+    try:
+        data = await request.json()
+    except Exception:
+        return aiohttp_web.json_response({"error": "Нужен JSON"}, status=400)
+    message = str(data.get("message", "")).strip()
+    sid = str(data.get("session_id", "default"))[:80]
+    if not message:
+        return aiohttp_web.json_response({"error": "Пустое сообщение"}, status=400)
+    b = globals().get("bot")
+    if b is None:
+        return aiohttp_web.json_response({"error": "Бот ещё запускается, повторите через несколько секунд"}, status=503)
+
+    low = message.lower().lstrip(".")
+    if low == "list user_start":
+        rows = await query_supabase("user_start", limit=20)
+        if not rows:
+            return aiohttp_web.json_response({"result": "📋 Список пуст"})
+        lines = [f"{i+1}. ID: {r.get('tg_id')}, @{r.get('username') or 'нет'} — {r.get('started_at', '')}" for i, r in enumerate(rows)]
+        return aiohttp_web.json_response({"result": "🔢 Пользователи:\n" + "\n".join(lines)})
+    if low in DEVAI_ALIASES:
+        return aiohttp_web.json_response({"result": await execute_site_command(DEVAI_ALIASES[low], b)})
+    if low.split(maxsplit=1)[0] in DEVAI_COMMANDS:
+        return aiohttp_web.json_response({"result": await execute_site_command(message, b)})
+
+    key = GROQ_API_KEY2 or GROQ_API_KEY
+    if not key:
+        return aiohttp_web.json_response({"error": "Groq не настроен (GROQ_API_KEY2). Пишите команды напрямую: help"})
+    history = DEVAI_SESSIONS.setdefault(sid, [])
+    history.append({"role": "user", "content": message})
+    del history[:-12]
+    if len(DEVAI_SESSIONS) > 200:
+        DEVAI_SESSIONS.pop(next(iter(DEVAI_SESSIONS)))
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.post("https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                json={"model": GROQ_MODEL, "messages": [{"role": "system", "content": DEVAI_PROMPT}] + history, "max_tokens": 500},
+                timeout=aiohttp.ClientTimeout(total=30)) as resp:
+                if resp.status != 200:
+                    return aiohttp_web.json_response({"error": f"Ошибка Groq: {resp.status}"})
+                reply = (await resp.json())["choices"][0]["message"]["content"].strip()
+    except Exception as e:
+        return aiohttp_web.json_response({"error": str(e)})
+    result = reply
+    for line in reply.splitlines():
+        if line.strip().upper().startswith("COMMAND:"):
+            cmd = line.split(":", 1)[1].strip().lstrip(".")
+            if cmd and cmd.split(maxsplit=1)[0].lower() in DEVAI_COMMANDS:
+                result = await execute_site_command(cmd, b)
+            else:
+                result = f"❌ Команда не поддерживается: {cmd}"
+            break
+    history.append({"role": "assistant", "content": result})
+    return aiohttp_web.json_response({"result": result})
+
 async def start_http_server():
     app = aiohttp_web.Application()
     app.router.add_get("/health", handle_health)
     app.router.add_get("/ping", handle_ping)
     app.router.add_get("/", handle_health)
     app.router.add_post("/ai", handle_ai)
+    app.router.add_post("/api/command", handle_api_command)
+    app.router.add_post("/api/devai", handle_api_devai)
     runner = aiohttp_web.AppRunner(app)
     await runner.setup()
-    port = int(os.getenv("PORT", "8080"))
+    # bot-hosting.net выдаёт порт в SERVER_PORT, Railway — в PORT
+    port = int(os.getenv("SERVER_PORT") or os.getenv("PORT") or "8080")
     site = aiohttp_web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
     logger.info("HTTP API on port %s", port)
