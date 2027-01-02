@@ -1,25 +1,34 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs'), path = require('path');
 
-// Как в старом приложении: сетевые запросы через node https (надёжнее в РФ-сетях, чем undici/fetch)
-function httpsRequest(hostname, endpoint, body, headers = {}, timeoutMs = 60000, method = 'POST') {
+// Как в старом приложении: сетевые запросы через node http/https (надёжнее в РФ-сетях, чем undici/fetch)
+// connectMs — сколько ждать само соединение: если адрес недоступен из сети пользователя, быстро идём к следующему.
+function httpsRequest(hostname, endpoint, body, headers = {}, timeoutMs = 60000, method = 'POST', extra = {}) {
   return new Promise((resolve, reject) => {
     const data = body == null ? null : JSON.stringify(body);
+    const secure = extra.secure !== false;
     const opts = {
-      hostname, port: 443, path: endpoint, method,
+      hostname, port: extra.port || (secure ? 443 : 80), path: endpoint, method,
       headers: { ...headers }
     };
     if (data != null) {
       opts.headers['Content-Type'] = 'application/json';
       opts.headers['Content-Length'] = Buffer.byteLength(data);
     }
-    const req = require('https').request(opts, res => {
+    let connected = false, done = false;
+    const fail = (e, noConnect) => { if (done) return; done = true; clearTimeout(ct); clearTimeout(tt); e.noConnect = !!noConnect; req.destroy(); reject(e); };
+    const req = require(secure ? 'https' : 'http').request(opts, res => {
       let raw = '';
       res.on('data', c => { raw += c; });
-      res.on('end', () => resolve({ status: res.statusCode, text: raw }));
+      res.on('end', () => { if (done) return; done = true; clearTimeout(ct); clearTimeout(tt); resolve({ status: res.statusCode, text: raw }); });
     });
-    req.on('error', reject);
-    req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('timeout')); });
+    req.on('socket', sock => {
+      const ok = () => { connected = true; clearTimeout(ct); };
+      if (!sock.connecting && !secure) ok(); else sock.once(secure ? 'secureConnect' : 'connect', ok);
+    });
+    req.on('error', e => fail(e, !connected));
+    const ct = extra.connectMs ? setTimeout(() => { if (!connected) fail(new Error('адрес не отвечает'), true); }, extra.connectMs) : null;
+    const tt = setTimeout(() => fail(new Error(connected ? `бот не ответил за ${Math.round(timeoutMs / 1000)} с` : 'timeout'), !connected), timeoutMs);
     if (data != null) req.write(data);
     req.end();
   });
@@ -42,26 +51,47 @@ for (const d of [process.env.PORTABLE_EXECUTABLE_DIR, __dirname]) {
 const E = process.env, running = new Map();
 // Бот живёт на bot-hosting.net. Адреса пробуются по очереди; первый ответивший запоминается.
 // BOT_API_URL из .env идёт первым, старый адрес Railway пропускается.
-const BOT_HOSTS = ['telegrambot.apps.bot-hosting.cloud', 'cqr2dn3w6a.apps.bot-hosting.cloud'];
-const cleanHost = u => String(u || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-const botHosts = () => [...new Set([cleanHost(E.BOT_API_URL), ...BOT_HOSTS].filter(h => h && !/railway\.app$/i.test(h)))];
+// Последний адрес — прямой (узел хостинга и порт бота): он спасает, когда провайдер режет адреса *.apps.bot-hosting.cloud.
+const BOT_HOSTS = ['https://telegrambot.apps.bot-hosting.cloud', 'https://cqr2dn3w6a.apps.bot-hosting.cloud', 'http://fi24.bot-hosting.cloud:26051'];
+const parseTarget = u => {
+  const m = String(u || '').trim().match(/^(?:(https?):\/\/)?([^\/:\s]+)(?::(\d+))?/i);
+  if (!m) return null;
+  const secure = m[1] ? m[1].toLowerCase() === 'https' : !m[3] || m[3] === '443';
+  return { host: m[2], secure, port: Number(m[3]) || (secure ? 443 : 80) };
+};
+const botHosts = () => {
+  const seen = new Set(), out = [];
+  for (const t of [E.BOT_API_URL, ...BOT_HOSTS].map(parseTarget)) {
+    if (!t || /railway\.app$/i.test(t.host)) continue;
+    const k = `${t.host}:${t.port}`;
+    if (!seen.has(k)) { seen.add(k); out.push({ ...t, key: k }); }
+  }
+  return out;
+};
 let botAlive = null;
 
 async function botRequest(endpoint, body) {
   const hosts = botHosts();
-  if (botAlive && hosts.includes(botAlive)) hosts.unshift(...hosts.splice(hosts.indexOf(botAlive), 1));
+  const i = hosts.findIndex(h => h.key === botAlive);
+  if (i > 0) hosts.unshift(...hosts.splice(i, 1));
   let lastError = null, lastRes = null;
-  for (const host of hosts) {
+  for (const t of hosts) {
     try {
-      const res = await httpsRequest(host, endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 45000);
+      const res = await httpsRequest(t.host, endpoint, body, { 'X-App-Token': E.APP_TOKEN || '' }, 60000, 'POST',
+        { secure: t.secure, port: t.port, connectMs: 6000 });
       // 502/503/504 отдаёт прокси хостинга, когда бот не слушает свой порт — пробуем следующий адрес
       if ([502, 503, 504].includes(res.status)) { lastRes = res; continue; }
-      botAlive = host;
+      botAlive = t.key;
       return res;
-    } catch (e) { lastError = e; }
+    } catch (e) {
+      lastError = e;
+      // Соединение было, но ответа нет — команда могла дойти, второй раз не шлём
+      if (!e.noConnect) throw e;
+    }
   }
   if (lastRes) throw new Error(`хостинг ответил HTTP ${lastRes.status}: бот не запущен или не слушает порт SERVER_PORT`);
-  throw lastError || new Error('адрес бота не задан');
+  if (lastError) throw new Error(`ни один адрес бота не отвечает из вашей сети (${lastError.message}). Попробуйте VPN или другую сеть`);
+  throw new Error('адрес бота не задан');
 }
 
 // Обычный AI: как в старом приложении — через сервер бота, без прямых запросов к Groq
